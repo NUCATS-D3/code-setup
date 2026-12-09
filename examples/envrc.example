@@ -1,0 +1,16 @@
+# Copy to .envrc, fill in values, then run: direnv allow
+# Never commit .envrc.
+
+# Inherit variables from a parent directory's .envrc (optional)
+# source_up
+
+export AZURE_OPENAI_ENDPOINT="https://<resource>.services.ai.azure.com/openai/v1"
+export AZURE_OPENAI_BASE_URL=${AZURE_OPENAI_ENDPOINT}
+export AZURE_OPENAI_API_KEY="<key>"
+# Or read the key from macOS Keychain instead of storing it here:
+# export AZURE_OPENAI_API_KEY=$(security find-generic-password -s azure-openai -w)
+
+export AZURE_ANTHROPIC_ENDPOINT="https://<resource>.services.ai.azure.com/anthropic/v1"
+export AZURE_ANTHROPIC_API_KEY=${AZURE_OPENAI_API_KEY}
+
+export HF_TOKEN="<token>"

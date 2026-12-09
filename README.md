@@ -1,0 +1,430 @@
+# My agent coding setup
+
+A walkthrough of the tools I use to work with coding agents. Each section covers
+what the tool does, why I use it, how to set it up, and a short live demo.
+
+| # | Topic | What it gives you | ~Time |
+|---|---|---|---|
+| 1 | direnv | API keys and settings that load per project directory | 5 min |
+| 2 | herdr | One terminal workspace for many agents, on your laptop or a remote server | 10 min |
+| 3 | OpenCode | The coding agent: models, global instructions, skills, plugins | 10 min |
+| 4 | Beads (`bd`) | An issue tracker that agents use and that lasts between sessions | 10 min |
+| 5 | marimo | Reactive Python notebooks stored as plain `.py` files that agents can edit | 5 min |
+| 6 | Verification | How to check agent work before you trust it | 10 min |
+
+How the pieces fit together:
+
+```text
+cd into a project ──► direnv loads that project's keys and endpoints
+        │
+        ▼
+herdr (local, or over SSH with --remote) ──► one pane per agent, status in the sidebar
+        │
+        ▼
+opencode ──► reads ~/.config/opencode/AGENTS.md, skills in ~/.agents/skills, project AGENTS.md
+        │
+        ├──► bd ready / bd show / bd close        (what to work on, what was done)
+        ├──► marimo notebooks                      (analysis the agent can read and edit)
+        └──► tests, acceptance suite, review       (evidence that the work is correct)
+```
+
+Prerequisites (macOS with Homebrew; Linux works the same way through its package manager):
+
+```sh
+brew install direnv uv beads   # beads installs the `bd` command
+curl -fsSL https://opencode.ai/install | bash
+# herdr: follow the install instructions at https://herdr.dev
+```
+
+---
+
+## 1. direnv: per-project environment variables
+
+**What it does.** When you `cd` into a directory that has a `.envrc` file, direnv
+exports the variables in it. When you leave the directory it removes them. You
+do not have to run `source` by hand, and keys are not left in your global shell.
+
+**Why it matters for agents.** The agent starts in your shell, so it uses
+whichever key and endpoint the directory loads. Different projects can use
+different Azure resources, quotas, or billing accounts without any changes to
+the agent's configuration.
+
+### Setup
+
+1. Add the hook to `~/.zshrc` (I have it there behind a guard):
+
+   ```sh
+   if (( $+commands[direnv] )); then
+     eval "$(direnv hook zsh)"
+   fi
+   ```
+
+2. Create a `.envrc` in a project. See [`examples/envrc.example`](examples/envrc.example):
+
+   ```sh
+   export AZURE_OPENAI_ENDPOINT="https://<resource>.services.ai.azure.com/openai/v1"
+   export AZURE_OPENAI_BASE_URL=${AZURE_OPENAI_ENDPOINT}
+   export AZURE_OPENAI_API_KEY="..."
+
+   export AZURE_ANTHROPIC_ENDPOINT="https://<resource>.services.ai.azure.com/anthropic/v1"
+   export AZURE_ANTHROPIC_API_KEY=${AZURE_OPENAI_API_KEY}
+
+   export HF_TOKEN="..."
+   ```
+
+3. Approve it. direnv will not load a new or changed `.envrc` until you do:
+
+   ```sh
+   direnv allow
+   ```
+
+### Layout I use
+
+- `~/projects/.envrc` holds the default keys for everything under `~/projects`.
+- A project that needs a different Azure resource (for example
+  `~/projects/feinberg/copal`) has its own `.envrc`.
+
+direnv loads only the **nearest** `.envrc`, so a project-level file replaces the
+parent instead of adding to it. To inherit the parent's variables and change
+only a few, start the child file with `source_up`:
+
+```sh
+# ~/projects/feinberg/copal/.envrc
+source_up                                  # load ~/projects/.envrc first
+export AZURE_OPENAI_ENDPOINT="https://<other-resource>.openai.azure.com/openai/v1"
+export AZURE_OPENAI_API_KEY="..."
+```
+
+### Rules
+
+- **Never commit `.envrc`.** Add it to `.gitignore` and commit an
+  `.envrc.example` with placeholder values instead.
+- Prefer reading keys from somewhere other than the file itself. On macOS you can use
+  Keychain: `export AZURE_OPENAI_API_KEY=$(security find-generic-password -s azure-openai -w)`.
+- Agents can read files. A plain-text key in `.envrc` is visible to any agent
+  working in that tree, so give agents keys you could revoke without much trouble.
+
+**Demo:** `cd ~/projects/feinberg/copal` and watch `direnv: export +AZURE_...`;
+`cd ..` and watch the variables unload; run `echo $AZURE_OPENAI_ENDPOINT` in each directory.
+
+---
+
+## 2. herdr: a terminal workspace for agents
+
+**What it does.** herdr is a persistent terminal multiplexer (similar to tmux)
+built for running coding agents. It gives you workspaces, tabs, and panes, and its
+sidebar shows each agent's state: working, waiting for you, or done.
+Sessions keep running after you close the window, and you can reattach from
+another machine.
+
+### Basics
+
+```sh
+herdr                         # launch or attach to the default persistent session
+herdr --session analysis      # a separate named session
+herdr session attach analysis
+herdr status                  # client/server status
+herdr update                  # self-update
+```
+
+### Agent integration
+
+herdr learns each agent's state from a small hook that you install once for each agent:
+
+```sh
+herdr integration status          # check which are installed or outdated
+herdr integration install opencode
+herdr integration install claude  # if you also use Claude Code
+```
+
+For OpenCode this writes `~/.config/opencode/plugins/herdr-agent-state.js`. Do
+not edit it, because reinstalling overwrites it. Run `herdr integration status` after you
+update herdr; the hooks fall out of date when herdr updates.
+
+### Plugins I use
+
+| Plugin | What it gives you |
+|---|---|
+| `herdr-web-browser` | A browser pane beside the agent. The agent can open, screenshot, and read console and network output for a local dev server. |
+| `herdr-file-viewer` | A git-aware, read-only file viewer in a split pane |
+| `vscode-herdr-cockpit` | Opens the current workspace in VS Code, Cursor, or Positron for reviewing diffs |
+| `dbx` (my own) | Browse and query PostgreSQL, SQLite, and DuckDB from herdr |
+
+Run plugin actions from the herdr command palette. For the browser, run
+**"Browser: set up agents"** once so the agents know to use it.
+
+### Remote access
+
+The setup I recommend for heavy jobs or data that must stay on a server: run herdr
+**on the server**, and attach to it from your laptop over SSH. Agents keep running
+when your laptop sleeps or the VPN drops.
+
+```sh
+# One-off attach (uses your ~/.ssh/config host aliases)
+herdr --remote user@server
+herdr --remote aida-mlflow --session main
+
+# Or save the machine so it appears in the sidebar
+herdr machine add user@server --label aida-mlflow
+herdr machine list
+herdr machine status          # check without prompting for auth
+herdr machine reconnect aida-mlflow
+```
+
+`herdr machine add` installs or prepares the herdr server on the remote host. Tips:
+
+- Put the host in `~/.ssh/config` with `ControlMaster auto` / `ControlPersist 10m`
+  so reconnecting is fast and you are not asked for MFA every time.
+- direnv and `.envrc` files need to be set up on the server too, because agents
+  there run in the server's shell.
+- `--remote-keybindings local` (the default) keeps your laptop's keybindings.
+
+**Demo:** open a workspace with two opencode panes on different issues; point at
+the sidebar status; detach, then `herdr --remote aida-mlflow` to show a server session.
+
+---
+
+## 3. OpenCode
+
+**What it is.** A terminal coding agent that works with many model providers. I
+point it at Claude and GPT models hosted on our Azure AI Foundry resource.
+
+### Files
+
+```text
+~/.config/opencode/
+├── opencode.json        # providers, default model
+├── AGENTS.md            # global instructions for every session
+├── tui.jsonc            # TUI plugins
+└── plugins/             # e.g. herdr-agent-state.js (installed by herdr)
+~/.agents/skills/        # skills shared across agents (OpenCode, Claude Code, Codex, …)
+<project>/AGENTS.md      # project instructions (CLAUDE.md can just contain "@AGENTS.md")
+```
+
+### Providers: no keys in the config file
+
+`opencode.json` only names the environment variable. The key itself comes from
+direnv (section 1). See [`examples/opencode.json`](examples/opencode.json):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "azure-claude/claude-opus-5-5",
+  "providers": {
+    "azure-claude": {
+      "name": "Claude on Azure",
+      "canonical": "anthropic",
+      "env": ["AZURE_ANTHROPIC_API_KEY"],
+      "package": "@opencode/ai/providers/anthropic",
+      "settings": { "baseURL": "https://<resource>.services.ai.azure.com/anthropic/v1" },
+      "models": {
+        "claude-opus-5-5": { "name": "Claude Opus 5.5", "limit": { "context": 1000000, "output": 128000 } }
+      }
+    }
+  }
+}
+```
+
+So if you start `opencode` in a directory without an `.envrc`, it has no key.
+This is deliberate.
+
+### Instructions: AGENTS.md
+
+- **Global** (`~/.config/opencode/AGENTS.md`): applies everywhere. Keep it short.
+  Mine mostly tells the agent which tools to use, for example "use herdr-web-browser
+  for previews".
+- **Project** (`AGENTS.md` at the repo root): an operating manual for agents.
+  Good ones say what the project is, how to run and test it, the rules that
+  must not be broken (for example "never read PHI datasets"), and where things live.
+  See `~/projects/feinberg/lapidary/AGENTS.md` for a full example.
+
+### Skills
+
+A skill is a folder with a `SKILL.md`. Its frontmatter `description` tells the agent when
+to load it. The agent loads the full instructions only when they are relevant, so
+having many skills costs little context. Mine are in `~/.agents/skills/`:
+
+| Skill | Use |
+|---|---|
+| `beads` | How to use `bd` for task tracking (section 4) |
+| `land-the-plane` | Say "land the plane": finish, verify, commit, push, sync beads |
+| `clean-code` | Find dead code and real defects without changing behavior |
+| `marimo-notebook`, `marimo-pair`, `jupyter-to-marimo`, … | marimo work (section 5) |
+| `omop-query` | SQL against OMOP CDM databases |
+| `writing-for-humans` | Style guide for write-ups |
+| `find-skills` | Find and install more skills |
+
+### Handy habits
+
+- Use **subagents** for parallel or exploratory work, so the main session's context
+  stays clean.
+- Use **worktrees** when two agents need to edit the same repo at the same time.
+- Use **project plugins** as guardrails. For example, lapidary's
+  `.opencode/plugins/lapidary-guard.js` blocks reads of sensitive paths before any
+  tool call runs.
+
+**Demo:** `cd` into a project and run `opencode`; ask it to "explain this repo"; show
+a skill being loaded; show `/models`.
+
+---
+
+## 4. Beads (`bd`): issue tracking agents can use
+
+**Why.** Agents forget everything between sessions, and TODO lists in chat are
+lost. Beads is a git-native issue tracker with dependencies, stored in the repo
+(`.beads/`), that both you and the agent use through a CLI. It holds the
+project's plan and the record of what was done.
+
+### Setup in a repo
+
+```sh
+cd my-project
+bd init                     # creates .beads/ (database + issues.jsonl export)
+bd setup opencode           # writes agent instructions for OpenCode
+bd setup claude             # same for Claude Code, if you use it
+bd doctor                   # health check
+```
+
+Also install the `beads` skill (in `~/.agents/skills/beads`) so agents know the
+workflow. To share the issues with the team, set a sync remote in
+`.beads/config.yaml`:
+
+```yaml
+sync:
+  remote: "git+https://github.com/NUCATS-D3/copal.git"
+```
+
+### Daily workflow
+
+```sh
+bd ready                          # unblocked work, highest priority first
+bd show copal-6ol                 # full details + acceptance criteria
+bd update copal-6ol --claim       # assign to you + in_progress, atomically
+bd create "Handle empty input" -t bug -p 1
+bd dep add <issue> --blocked-by <blocker>
+bd close copal-6ol --reason "Done; tests in tests/test_x.py"
+bd sync                           # pull/merge/push the shared database
+```
+
+For agents: `bd prime` prints compact workflow context at the start of a session.
+
+### How I use it
+
+- I write **epics** with clear acceptance criteria. Agents pick up `bd ready`
+  work, file follow-up issues for anything out of scope, and close issues with a
+  reason that points to evidence (a test or a commit).
+- At the end of a session: "land the plane". The agent verifies, commits,
+  pushes, and runs `bd sync`, so the next session (or a teammate) can start from `bd ready`.
+- Human decisions stay as open issues. Agents must not mark them resolved.
+
+**Demo:** `bd ready` in copal; `bd show` an epic; `bd graph` for dependencies.
+
+---
+
+## 5. marimo notebooks
+
+**Why marimo instead of Jupyter for agent work.**
+
+- A notebook is a **plain `.py` file**, so you get readable diffs and code review, and an
+  agent can edit it like any other code.
+- It is **reactive**: change a cell and every dependent cell re-runs, so there is no
+  hidden state from running cells out of order.
+- The same file runs as a script (`python nb.py`) or as an app (`marimo run`).
+
+### Usage
+
+```sh
+uvx marimo edit --sandbox notebook.py   # dependencies are stored inline in the file
+uv add marimo && uv run marimo edit     # or as a project dependency
+uvx marimo convert old.ipynb -o new.py  # from Jupyter
+```
+
+### Skills that help
+
+- `marimo-notebook`: write notebooks in the correct format.
+- `marimo-pair`: the agent works in your **live** notebook session. It runs code in
+  the same kernel you are looking at, inspects variables, and adds cells.
+- `jupyter-to-marimo`, `streamlit-to-marimo`: conversions.
+- `marimo-batch`: prepare a notebook for scheduled runs.
+
+**Demo:** open a notebook, ask the agent (with `marimo-pair`) to add a plot of
+some DataFrame, and watch the cell appear and run.
+
+---
+
+## 6. Verification testing for agent coding
+
+The main rule: **an agent saying "done" proves nothing.** Agents are fluent and
+confident, and they sometimes report tests they never ran, or tests that cannot
+fail. My setup is built so that I check evidence, not claims.
+
+### 1. Define "correct" before the code exists
+
+- Write the **acceptance criteria in the Beads issue** before handing it to the agent.
+- For larger projects, write an **acceptance suite** first. In copal,
+  `acceptance/` contains fixtures with independently specified expected outputs,
+  a `requirements.json` that maps requirements to scenarios, and a runner that
+  reports PASS / FAIL / PENDING for each epic:
+
+  ```sh
+  uv run --no-sync python tools/acceptance.py --validate
+  uv run --no-sync python tools/acceptance.py --epic copal-6ol --require-all
+  ```
+
+  The agent implements the code until these pass. It must not change the
+  expected outputs.
+
+### 2. Make the checks one command, and put it in AGENTS.md
+
+The agent should never have to guess how to test. In the project AGENTS.md:
+
+```md
+## Verify
+uv sync --locked
+uv run pytest -q
+uv run ruff check . && uv run ruff format --check .
+uv run python tools/acceptance.py --require-all
+```
+
+### 3. Ask for evidence, not summaries
+
+- "Run the tests and show me the output", not "did the tests pass?".
+- For a bug fix: **write a failing test first**, show that it fails, then fix the bug
+  and show that it passes. A test that never failed may not test anything.
+- For UI work: the agent opens the page in `herdr-web-browser`, takes a screenshot,
+  and checks the console and network for errors.
+- For data or ML work: every number must cite a run id (lapidary's rule), and the
+  test split is used once.
+
+### 4. Guardrails that do not depend on the agent following rules
+
+- **Project plugins or hooks** that block dangerous tool calls (lapidary's path guard).
+- **Locked dependencies** (`uv sync --locked`) so "works on my machine" also means
+  it works in CI.
+- **CI** runs the same verification commands on every push.
+
+### 5. Independent review
+
+- Start a **fresh subagent** (or a different model) to review the diff against
+  the acceptance criteria. It has none of the original agent's assumptions.
+- The `clean-code` skill does a review of the whole codebase and files its findings as Beads issues.
+- Read the diff yourself before merging, especially the tests: check what they
+  assert, not only that they pass.
+
+### 6. Close the loop
+
+"Land the plane" re-runs the checks and closes issues only with evidence. It
+files follow-up work and leaves a handoff that the next session can start from with
+`bd ready`.
+
+---
+
+## Getting started checklist
+
+- [ ] `brew install direnv uv beads`; add the direnv hook to `~/.zshrc`
+- [ ] Create `~/projects/.envrc` with your keys and run `direnv allow`; add `.envrc` to `.gitignore`
+- [ ] Install opencode; copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/` and change the resource URLs
+- [ ] Install herdr; run `herdr integration install opencode`
+- [ ] Put skills in `~/.agents/skills/` (start with `beads`, `land-the-plane`, `marimo-notebook`)
+- [ ] In a project: `bd init`, `bd setup opencode`, and write an `AGENTS.md` with a **Verify** section
+- [ ] Try one issue from start to finish: `bd ready`, agent implements, show the test output, "land the plane"

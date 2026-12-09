@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "azure-claude/claude-opus-5-5",
+  "providers": {
+    "azure-claude": {
+      "name": "Claude on Azure",
+      "canonical": "anthropic",
+      "env": ["AZURE_ANTHROPIC_API_KEY"],
+      "package": "@opencode/ai/providers/anthropic",
+      "settings": {
+        "baseURL": "https://<resource>.services.ai.azure.com/anthropic/v1"
+      },
+      "models": {
+        "claude-opus-5-5": {
+          "name": "Claude Opus 5.5",
+          "limit": { "context": 1000000, "output": 128000 }
+        }
+      }
+    },
+    "azure-openai": {
+      "name": "OpenAI on Azure",
+      "canonical": "openai",
+      "env": ["AZURE_OPENAI_API_KEY"],
+      "package": "@opencode/ai/providers/openai",
+      "settings": {
+        "baseURL": "https://<resource>.services.ai.azure.com/openai/v1"
+      },
+      "models": {
+        "gpt-6.2-sol": { "name": "GPT-6.2 Sol" }
+      }
+    }
+  }
+}
