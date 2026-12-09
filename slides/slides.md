@@ -1,25 +1,53 @@
+---
+title: "My agent coding setup"
+author: "Will Thompson"
+date: "December 2026"
+chapter_bar:
+  labels: true
+  slides: all
+footer:
+  left: "NUCATS D3"
+  right: "auto"
+custom_css: slides.css
+---
+
+<!-- layout: title-left -->
+
 # My agent coding setup
 
-direnv · herdr · OpenCode · Beads · marimo · verification
+<div class="colloquium-title-eyebrow">Team tutorial</div>
+<div class="colloquium-title-rule"></div>
 
-<p class="small">Will Thompson · NUCATS D3</p>
+<div class="colloquium-title-meta">
+<p class="colloquium-title-name">Will Thompson</p>
+<p>NUCATS D3 · December 2026</p>
+</div>
 
-Note: The full written version is the README in NUCATS-D3/code-setup. These slides follow it section by section.
+<!-- notes: The full written version is the README in NUCATS-D3/code-setup. These slides follow it section by section. -->
 
 ---
 
 ## Agenda
 
-| # | Topic | What it gives you | Time |
-|---|---|---|---|
-| 1 | direnv | Keys and settings that load per project directory | 5 min |
-| 2 | herdr | One workspace for many agents, local or remote | 10 min |
-| 3 | OpenCode | The agent: models, instructions, skills, plugins | 10 min |
-| 4 | Beads | An issue tracker that agents use and that lasts | 10 min |
-| 5 | marimo | Reactive notebooks stored as plain `.py` files | 5 min |
-| 6 | Verification | Checking agent work before you trust it | 10 min |
+<!-- columns: 22/78 -->
+
+```toc
+```
+
+|||
+
+| Topic | What it gives you | Time |
+|---|---|---|
+| direnv | Keys and settings that load per project | 5 min |
+| herdr | One workspace for many agents, local or remote | 10 min |
+| OpenCode | The agent: models, instructions, skills, plugins | 10 min |
+| Beads | An issue tracker that agents use and that lasts | 10 min |
+| marimo | Reactive notebooks stored as plain `.py` files | 5 min |
+| Verification | Checking agent work before you trust it | 10 min |
 
 ---
+
+<!-- layout: code -->
 
 ## How the pieces fit together
 
@@ -39,26 +67,37 @@ opencode ──► global AGENTS.md, skills, project AGENTS.md
 
 ---
 
-<!-- .slide: class="section-title" -->
-# 1. direnv
+<!-- layout: section-break -->
+<!-- chapter: direnv -->
+<!-- eyebrow: Part 1 -->
 
-Per-project environment variables
+## direnv: per-project environment variables
 
---
+---
 
-## What it does
+## What direnv does
+
+<!-- columns: 55/45 -->
 
 - `cd` into a directory with a `.envrc`, and its variables are exported
 - `cd` out, and they are removed
 - The agent starts in your shell, so it uses **that directory's** key and endpoint
-- Different projects can use different Azure resources, without changing agent config
+- Different projects can use different Azure resources without changing agent config
+
+|||
 
 ```sh
 # ~/.zshrc
 eval "$(direnv hook zsh)"
 ```
 
---
+```box
+title: direnv allow
+tone: muted
+content: Required for every new or changed `.envrc`.
+```
+
+---
 
 ## A `.envrc`
 
@@ -72,13 +111,11 @@ export AZURE_ANTHROPIC_ENDPOINT="https://<res>.services.ai.azure.com/anthropic/v
 export AZURE_ANTHROPIC_API_KEY=${AZURE_OPENAI_API_KEY}
 ```
 
-```sh
-direnv allow     # required for every new or changed .envrc
-```
-
 direnv loads only the **nearest** `.envrc`. Use `source_up` to inherit from the parent.
 
---
+---
+
+<!-- size: large -->
 
 ## Rules
 
@@ -89,31 +126,34 @@ direnv loads only the **nearest** `.envrc`. Use `source_up` to inherit from the 
 
 - Agents can read files, so give them keys you can revoke easily
 
-Note: Demo: cd into a demo directory and watch "direnv: export +AZURE_..."; cd out and watch the variables unload. Use the dummy-key demo directory, not a real project.
+<!-- notes: Demo: cd into the demo directory and watch "direnv: export +AZURE_..."; cd out and watch the variables unload. Use the dummy-key demo directory, not a real project. -->
 
 ---
 
-<!-- .slide: class="section-title" -->
-# 2. herdr
+<!-- layout: section-break -->
+<!-- chapter: herdr -->
+<!-- eyebrow: Part 2 -->
 
-A terminal workspace for agents
+## herdr: a terminal workspace for agents
 
---
+---
 
-## What it does
+<!-- size: large -->
+
+## What herdr does
 
 - A persistent terminal multiplexer (like tmux), built for coding agents
 - Workspaces, tabs, and panes; the **sidebar shows each agent's state**
 - Sessions keep running after you close the window; reattach from anywhere
 
 ```sh
-herdr                        # launch or attach to the default session
-herdr --session analysis     # a separate named session
+herdr                                # launch or attach to the default session
+herdr --session analysis             # a separate named session
 herdr integration install opencode   # agent state hook
-herdr integration status     # check after every herdr update
+herdr integration status             # check after every herdr update
 ```
 
---
+---
 
 ## Plugins
 
@@ -124,32 +164,32 @@ herdr integration status     # check after every herdr update
 | `vscode-herdr-cockpit` | Opens the workspace in VS Code, Cursor, or Positron to review diffs |
 | `dbx` | Browse and query PostgreSQL, SQLite, and DuckDB |
 
---
+---
 
 ## Remote access
 
-Run herdr **on the server** and attach from your laptop. Agents keep running
-while your laptop sleeps.
+Run herdr **on the server** and attach from your laptop. Agents keep running while your laptop sleeps.
 
 ```sh
-herdr --remote user@server                # one-off attach over SSH
+herdr --remote user@server                  # one-off attach over SSH
 herdr machine add user@server --label gpu-box
-herdr machine status                      # check without prompting for auth
+herdr machine status                        # check without prompting for auth
 ```
 
 - Use `ControlMaster` / `ControlPersist` in `~/.ssh/config` so you aren't asked to authenticate every time
 - Agents on the server need their own `.envrc` files there
 
-Note: Demo: two opencode panes on different issues, then show the sidebar status. Detach, then attach to the remote session.
+<!-- notes: Demo: two opencode panes on different issues, then show the sidebar status. Detach, then attach to the remote session. -->
 
 ---
 
-<!-- .slide: class="section-title" -->
-# 3. OpenCode
+<!-- layout: section-break -->
+<!-- chapter: OpenCode -->
+<!-- eyebrow: Part 3 -->
 
-The coding agent
+## OpenCode: the coding agent
 
---
+---
 
 ## Where things live
 
@@ -162,7 +202,7 @@ The coding agent
 <project>/AGENTS.md   # project operating manual
 ```
 
---
+---
 
 ## No keys in the config file
 
@@ -178,13 +218,17 @@ The coding agent
 
 The config names the environment variable, and direnv supplies the key. Without an `.envrc`, the agent has no key. That is deliberate.
 
---
+---
 
 ## AGENTS.md and skills
+
+<!-- columns: 45/55 -->
 
 **Project AGENTS.md** says what the project is, how to run and test it, the rules that must not be broken, and where things live.
 
 **Skills** are folders with a `SKILL.md`. The agent loads one only when its description matches the task.
+
+|||
 
 | Skill | Use |
 |---|---|
@@ -194,7 +238,9 @@ The config names the environment variable, and direnv supplies the key. Without 
 | `marimo-*` | Notebook work |
 | `omop-query` | SQL on OMOP CDM |
 
---
+---
+
+<!-- size: large -->
 
 ## Habits
 
@@ -202,43 +248,60 @@ The config names the environment variable, and direnv supplies the key. Without 
 - **Worktrees** when two agents need to edit the same repo
 - **Project plugins as guardrails**: lapidary blocks reads of PHI paths before any tool call runs
 
-Note: Demo: open opencode in a project, ask it to explain the repo, show a skill being loaded, show /models.
+<!-- notes: Demo: open opencode in a project, ask it to explain the repo, show a skill being loaded, show /models. -->
 
 ---
 
-<!-- .slide: class="section-title" -->
-# 4. Beads (`bd`)
+<!-- layout: section-break -->
+<!-- chapter: Beads -->
+<!-- eyebrow: Part 4 -->
 
-An issue tracker agents can use
+## Beads: an issue tracker agents can use
 
---
+---
 
-## Why
+<!-- size: large -->
+
+## Why Beads
 
 - Agents forget everything between sessions
 - TODO lists in chat are lost when the session ends
 - Beads: issues with **dependencies** and **acceptance criteria**, used through a CLI by you and the agent
-- Data is in a local Dolt database, synced through your git remote on `refs/dolt/data`, separate from your code
 
---
+```box
+title: Where the data lives
+tone: muted
+content: A local Dolt database, synced through your git remote on `refs/dolt/data`, separate from your code.
+```
+
+---
 
 ## Setup
 
-```sh
-bd init         # DB, AGENTS.md, skill, hooks; then commits
-bd dolt push    # first push: adopts the git origin
-```
+<!-- columns: 2 -->
 
-Teammates:
+**You**
 
 ```sh
-git clone https://github.com/NUCATS-D3/<repo>.git && cd <repo>
-bd bootstrap    # clones the issue database
+bd init        # DB, AGENTS.md, skill, hooks;
+               # then commits
+bd dolt push   # adopts the git origin
 ```
 
-> GitHub email privacy blocks `bd dolt push` (`GH007`) unless your **global** git email is the noreply address.
+|||
 
---
+**Teammates**
+
+```sh
+git clone <repo-url> && cd <repo>
+bd bootstrap   # clones the issue DB
+```
+
+<div class="colloquium-footnote">
+GitHub email privacy blocks <code>bd dolt push</code> (<code>GH007</code>) unless your <b>global</b> git email is the noreply address.
+</div>
+
+---
 
 ## Daily workflow
 
@@ -254,7 +317,9 @@ bd sync                                   # pull, check conflicts, push
 
 Agents run `bd prime` at the start of a session to load the workflow.
 
---
+---
+
+<!-- size: large -->
 
 ## How I use it
 
@@ -263,16 +328,19 @@ Agents run `bd prime` at the start of a session to load the workflow.
 - End of session: **"land the plane"** (verify, commit, push, `bd sync`)
 - Human decisions stay open; agents must not mark them resolved
 
-Note: Demo: bd ready in this repo, bd show the tutorial epic, bd graph for dependencies.
+<!-- notes: Demo: bd ready in this repo, bd show the tutorial epic, bd graph for dependencies. -->
 
 ---
 
-<!-- .slide: class="section-title" -->
-# 5. marimo
+<!-- layout: section-break -->
+<!-- chapter: marimo -->
+<!-- eyebrow: Part 5 -->
 
-Notebooks as plain Python files
+## marimo: notebooks as plain Python files
 
---
+---
+
+<!-- size: large -->
 
 ## Why marimo for agent work
 
@@ -285,9 +353,9 @@ uvx marimo edit --sandbox notebook.py    # deps stored inline
 uvx marimo convert old.ipynb -o new.py   # convert from Jupyter
 ```
 
---
+---
 
-## Skills
+## marimo skills
 
 | Skill | What it does |
 |---|---|
@@ -296,16 +364,19 @@ uvx marimo convert old.ipynb -o new.py   # convert from Jupyter
 | `jupyter-to-marimo` | Converts Jupyter notebooks |
 | `marimo-batch` | Prepares a notebook for scheduled runs |
 
-Note: Demo: open a notebook, ask the agent (with marimo-pair) to plot a DataFrame, and watch the cell appear and run.
+<!-- notes: Demo: open a notebook, ask the agent (with marimo-pair) to plot a DataFrame, and watch the cell appear and run. -->
 
 ---
 
-<!-- .slide: class="section-title" -->
-# 6. Verification
+<!-- layout: section-break -->
+<!-- chapter: Verification -->
+<!-- eyebrow: Part 6 -->
 
-An agent saying "done" proves nothing
+## Verification: an agent saying "done" proves nothing
 
---
+---
+
+<!-- size: large -->
 
 ## Define "correct" first
 
@@ -317,7 +388,7 @@ uv run python tools/acceptance.py --validate
 uv run python tools/acceptance.py --epic copal-6ol --require-all
 ```
 
---
+---
 
 ## Make checking one command
 
@@ -332,7 +403,9 @@ uv run ruff check . && uv run ruff format --check .
 
 The agent should never have to guess how to test.
 
---
+---
+
+<!-- size: large -->
 
 ## Ask for evidence, not summaries
 
@@ -341,7 +414,9 @@ The agent should never have to guess how to test.
 - UI: screenshot in `herdr-web-browser`, then check the console and network
 - Data and ML: **every number cites a run id**; the test split is used once
 
---
+---
+
+<!-- size: large -->
 
 ## Guardrails and review
 
@@ -351,6 +426,10 @@ The agent should never have to guess how to test.
 - **Read the tests yourself**: check what they assert, not only that they pass
 
 ---
+
+<!-- chapter-bar: hide -->
+
+<!-- size: large -->
 
 ## Getting started
 
@@ -362,4 +441,6 @@ The agent should never have to guess how to test.
 6. In a project: `bd init`, `bd dolt push`, and a **Verify** section in `AGENTS.md`
 7. Take one issue from `bd ready` to "land the plane"
 
-<p class="small">Everything is in the README: github.com/NUCATS-D3/code-setup</p>
+<div class="colloquium-footnote">
+Everything is in the README: github.com/NUCATS-D3/code-setup
+</div>

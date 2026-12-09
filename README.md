@@ -4,8 +4,11 @@ A walkthrough of the tools I use to work with coding agents. Each section covers
 what the tool does, why I use it, how to set it up, and a short live demo.
 
 **Slides:** https://reimagined-adventure-9e6qq5p.pages.github.io/ (NUCATS-D3
-members only). The source is in [`slides/slides.md`](slides/slides.md), and
-pushing changes to `slides/` redeploys the site.
+members only). The slides are written in markdown for
+[colloquium](https://github.com/natolambert/colloquium); the source is
+[`slides/slides.md`](slides/slides.md). Preview them locally with
+`uvx colloquium@0.3.1 serve slides/slides.md`. Pushing changes to `slides/`
+rebuilds and redeploys the site.
 
 | # | Topic | What it gives you | ~Time |
 |---|---|---|---|

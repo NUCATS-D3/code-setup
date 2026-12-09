@@ -18,3 +18,7 @@ wheels/
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# colloquium build output
+slides/slides.html
+_site/
