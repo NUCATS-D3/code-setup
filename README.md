@@ -271,28 +271,56 @@ a skill being loaded; show `/models`.
 ## 4. Beads (`bd`): issue tracking agents can use
 
 **Why.** Agents forget everything between sessions, and TODO lists in chat are
-lost. Beads is a git-native issue tracker with dependencies, stored in the repo
-(`.beads/`), that both you and the agent use through a CLI. It holds the
-project's plan and the record of what was done.
+lost. Beads is an issue tracker with dependencies that both you and the agent
+use through a CLI. It holds the project's plan and the record of what was done.
+
+Where the data lives: issues are in a local [Dolt](https://www.dolthub.com/)
+database (a SQL database with git-style version control) under `.beads/`, which
+is gitignored. They sync through your normal git remote, but on a separate ref,
+`refs/dolt/data`, so issue updates never show up as code commits. Only the
+config, hooks, and README in `.beads/` are committed.
 
 ### Setup in a repo
 
 ```sh
 cd my-project
-bd init                     # creates .beads/ (database + issues.jsonl export)
-bd setup opencode           # writes agent instructions for OpenCode
-bd setup claude             # same for Claude Code, if you use it
-bd doctor                   # health check
+bd init         # see below for what this writes
+bd doctor       # health check
 ```
 
-Also install the `beads` skill (in `~/.agents/skills/beads`) so agents know the
-workflow. To share the issues with the team, set a sync remote in
-`.beads/config.yaml`:
+`bd init` (v1.3.4) does more than create the database. It also:
 
-```yaml
-sync:
-  remote: "git+https://github.com/NUCATS-D3/copal.git"
+- writes `AGENTS.md` and `CLAUDE.md` with Beads instructions, plus a project
+  copy of the `beads` skill in `.agents/skills/beads/`;
+- installs hooks for Claude Code, Codex, and Cursor, and git hooks in `.beads/hooks/`;
+- **makes a git commit** of all of the above.
+
+Use `--skip-agents` or `--skip-hooks` if you don't want those files. OpenCode
+reads the generated `AGENTS.md`, so `bd setup opencode` is only needed in a repo
+that was initialized with `--skip-agents`.
+
+### Sharing issues with the team
+
+```sh
+bd dolt push    # first push: adopts the git origin as the Dolt remote
 ```
+
+The first push also records the remote as `sync.remote` in
+`.beads/config.yaml`, so commit that change. Teammates then set up with:
+
+```sh
+git clone https://github.com/NUCATS-D3/<repo>.git && cd <repo>
+bd bootstrap    # clones the issue database from refs/dolt/data
+```
+
+`.beads/issues.jsonl` is not part of syncing. It is an optional export for
+viewers and is off by default.
+
+> **GitHub email privacy.** If your GitHub account blocks pushes that expose your
+> email, `bd dolt push` fails with `GH007`, because Dolt writes commits with your
+> **global** git email. Setting the email in a single repo is not enough. Fix it with
+> `git config --global user.email <id>+<login>@users.noreply.github.com`
+> (find the address at github.com/settings/emails).
 
 ### Daily workflow
 
@@ -303,7 +331,7 @@ bd update copal-6ol --claim       # assign to you + in_progress, atomically
 bd create "Handle empty input" -t bug -p 1
 bd dep add <issue> --blocked-by <blocker>
 bd close copal-6ol --reason "Done; tests in tests/test_x.py"
-bd sync                           # pull/merge/push the shared database
+bd sync                           # pull, check for conflicts, push the issue database
 ```
 
 For agents: `bd prime` prints compact workflow context at the start of a session.
@@ -426,5 +454,5 @@ files follow-up work and leaves a handoff that the next session can start from w
 - [ ] Install opencode; copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/` and change the resource URLs
 - [ ] Install herdr; run `herdr integration install opencode`
 - [ ] Put skills in `~/.agents/skills/` (start with `beads`, `land-the-plane`, `marimo-notebook`)
-- [ ] In a project: `bd init`, `bd setup opencode`, and write an `AGENTS.md` with a **Verify** section
+- [ ] In a project: `bd init`, `bd dolt push`, and add a **Verify** section to the generated `AGENTS.md`
 - [ ] Try one issue from start to finish: `bd ready`, agent implements, show the test output, "land the plane"
