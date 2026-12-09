@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: false
       - name: Build slides
         run: |
           uvx colloquium@0.3.1 build slides/slides.md -o _site
