@@ -3,6 +3,10 @@
 A walkthrough of the tools I use to work with coding agents. Each section covers
 what the tool does, why I use it, how to set it up, and a short live demo.
 
+**Slides:** https://reimagined-adventure-9e6qq5p.pages.github.io/ (NUCATS-D3
+members only). The source is in [`slides/slides.md`](slides/slides.md), and
+pushing changes to `slides/` redeploys the site.
+
 | # | Topic | What it gives you | ~Time |
 |---|---|---|---|
 | 1 | direnv | API keys and settings that load per project directory | 5 min |
