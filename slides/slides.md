@@ -183,6 +183,36 @@ herdr machine status                        # check without prompting for auth
 
 ---
 
+## Remote machines in the desktop app
+
+<!-- columns: 50/50 -->
+
+**In the app**
+
+1. Sidebar machine menu (or **Settings**) → **Add machine**
+2. Pick a host from `~/.ssh/config`, or type `user@server`
+3. Click the machine's workspaces in the sidebar
+
+|||
+
+**If it needs a password, host key, or install**
+
+```sh
+hc machine add aida-mlflow
+hc machine ls          # "connected"
+hc machine login aida-mlflow
+```
+
+```box
+title: Separate from terminal herdr
+tone: muted
+content: The app runs on herdr-core (`hc`), with its own machine list and probably its own sessions. Pick one for each server.
+```
+
+<!-- notes: The app's install: curl -fsSL https://releases.herdr.dev/app/install.sh | sh -->
+
+---
+
 <!-- layout: section-break -->
 <!-- chapter: OpenCode -->
 <!-- eyebrow: Part 3 -->

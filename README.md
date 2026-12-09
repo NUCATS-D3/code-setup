@@ -186,6 +186,43 @@ herdr machine reconnect aida-mlflow
   there run in the server's shell.
 - `--remote-keybindings local` (the default) keeps your laptop's keybindings.
 
+### The desktop app
+
+There is also a native Herdr app (`Herdr.app` on macOS). It runs on a separate
+backend, **herdr-core**, which has its own command, `hc`, instead of the
+terminal `herdr` server.
+
+```sh
+curl -fsSL https://releases.herdr.dev/app/install.sh | sh   # installs the app and herdr-core
+```
+
+To add a remote machine in the app:
+
+1. Open the machine menu at the bottom of the sidebar (or **Settings**) and
+   choose **Add machine**.
+2. Pick a host from your `~/.ssh/config`, or type a target such as
+   `user@server` or `user@server:2222`.
+3. The machine and its workspaces appear in the sidebar. Click one to switch to it.
+
+If the machine needs a password or MFA code, a new host key, or herdr-core
+installed, the app shows a command to run in a terminal instead:
+
+```sh
+hc machine add aida-mlflow            # or user@server; --name sets the sidebar label
+hc machine ls                         # should show "connected"
+hc machine login aida-mlflow          # when it asks you to log in again
+```
+
+Things to know:
+
+- **The app and terminal `herdr` keep separate machine lists.** A machine added with
+  `herdr machine add` doesn't appear in the app, and vice versa.
+- **Their sessions are probably separate too.** Each appears to run its own
+  server, so agents started from terminal `herdr` on a server are unlikely to show
+  up in the app. Pick one for each server.
+- On a Linux server, agents may stop when you log out. If so, Add machine and
+  **Settings → Machines** warn you and show the command that fixes it.
+
 **Demo:** open a workspace with two opencode panes on different issues; point at
 the sidebar status; detach, then `herdr --remote aida-mlflow` to show a server session.
 
