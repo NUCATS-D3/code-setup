@@ -2,6 +2,28 @@
 
 This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
 
+## Verify
+
+```sh
+uv sync --locked
+uv run pytest -q              # offline: unit tests and the baseline eval run
+uv run pytest -m llm -q       # real model: known hard cases and the dev quality gate
+```
+
+Run the offline suite after every change. Run the `llm` suite after changing
+prompts, parsing, or the model; it needs `AZURE_OPENAI_*` from `.envrc`.
+
+## Eval demo rules (`src/code_setup/medeval`)
+
+- The notes in `data/medications_v1.jsonl` are synthetic. Do not add real patient text.
+- Iterate on the **dev** split. Use `--split test --final` only for an agreed final
+  evaluation, with the configuration frozen.
+- Fix extraction errors in the prompt or extractor, not by loosening the scorer
+  or editing gold labels. Change a label only when it contradicts the labelling
+  rules, and say so in the issue.
+- Add a new prompt version instead of editing an old one, so runs stay comparable.
+- Cite MLflow run IDs for every metric you report. Never lower `MIN_STRICT_F1`.
+
 > **Architecture in one line:** Issues live in a local Dolt database
 > (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a
 > git-compatible protocol), stored under `refs/dolt/data` on your git

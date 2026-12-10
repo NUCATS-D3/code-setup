@@ -536,6 +536,61 @@ The agent should never have to guess how to test.
 
 ---
 
+## Worked example: an eval set guides the code
+
+<!-- columns: 45/55 -->
+
+<div class="text-sm">
+
+1. **Baseline** rules: strict F1 0.848
+2. **LLM, prompt v1**: 0.824, *worse*
+3. Read errors from MLflow: discontinued and family members' drugs listed; brand and device names
+4. **Failing tests** for those 4 cases; all fail on v1
+5. **Prompt v2** states the labelling rules; the scorer is unchanged
+6. All tests pass; two v2 runs score 1.000; `compare` shows 4 fixed, 0 broken
+
+</div>
+
+|||
+
+```chart
+type: bar
+height: 340
+data:
+  labels: [baseline, llm-v1, llm-v2 a, llm-v2 b]
+  datasets:
+    - label: strict F1 (dev, 16 synthetic notes)
+      data: [0.848, 0.824, 1.0, 1.0]
+      color: "#4e2a84"
+options:
+  scales:
+    y:
+      min: 0
+      max: 1
+```
+
+<!-- notes: Demo: uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then uv run pytest -m llm with v1 to show the failures, switch to v2, rerun, and code-setup compare. Then, once, the test split with --final. -->
+
+---
+
+## The loop in commands
+
+```sh
+uv run pytest -q                               # offline checks, about 2 s
+uv run code-setup eval --prompt v1             # logs a run; prints errors
+uv run pytest -m llm -q                        # known hard cases + dev gate
+uv run code-setup compare <run-v1> <run-v2>    # metric deltas, fixed/broke
+uv run code-setup eval --split test --final    # once, configuration frozen
+```
+
+```box
+title: Rules in AGENTS.md
+tone: muted
+content: Iterate on dev only. Fix the prompt or extractor, never the scorer or the labels. Add new prompt versions. Never lower the gate. Cite run IDs.
+```
+
+---
+
 <!-- size: large -->
 
 ## Guardrails and review

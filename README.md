@@ -597,6 +597,79 @@ uv run python tools/acceptance.py --require-all
 - For data or ML work: every reported metric must cite an MLflow run ID
   (section 6), and the test split is used once.
 
+### Worked example: let an eval set guide LLM coding
+
+This repo includes a small demo in
+[`src/code_setup/medeval`](src/code_setup/medeval). An LLM extracts each
+medication's name, dose, and frequency from short clinical notes. The 24 notes
+in `data/medications_v1.jsonl` are **synthetic**, and each one has a gold label:
+16 are in the dev split and 8 in the test split.
+
+| Piece | What it does |
+|---|---|
+| `normalize.py` | Canonical forms, so `500mg twice a day` equals `500 mg BID` |
+| `scoring.py` | Matches medications by name; reports name and strict (name + dose + frequency) precision, recall, and F1, plus a typed error list |
+| `extractors.py` | An offline rule-based baseline and an LLM extractor with versioned prompts (`v1`, `v2`) |
+| `run.py` | Runs an extractor and logs one MLflow run: parameters, metrics, git commit, Beads issue, prompt, every prediction, and every error |
+| `cli.py` | `code-setup eval` and `code-setup compare` |
+
+The tests are in two groups:
+
+```sh
+uv run pytest -q          # offline, about 2 s: normalizer, scorer, parser, MLflow logging, CLI
+uv run pytest -m llm -q   # real model: known hard cases and a dev quality gate (strict F1 ≥ 0.9)
+```
+
+With the MLflow server from section 6 running and `.envrc` loaded:
+
+```sh
+export BEADS_ISSUE_ID=<issue>            # tags each run with the task
+uv run code-setup eval --extractor baseline
+uv run code-setup eval --prompt v1       # the LLM, first prompt
+uv run code-setup compare <run-a> <run-b>
+```
+
+`eval` prints the run ID, the headline metrics, and the examples that were not
+exactly right. The test split needs `--split test --final`, so nobody tunes on it
+by accident.
+
+**What happened when I built it.** I ran each step below, and the numbers are
+from my local MLflow server.
+
+1. **Baseline.** The rule-based extractor scored strict F1 **0.848**. It failed
+   where a word list can't help: a discontinued drug, a brand name, a changed
+   dose, and a family member's medication.
+2. **LLM with prompt v1.** Strict F1 was **0.824**, worse than the baseline. I
+   read its predictions from MLflow with
+   `mlflow.artifacts.load_dict("runs:/<id>/predictions.json")`. There were two causes:
+   the prompt never said *the patient's current* medications (so it listed a
+   discontinued drug and the mother's insulin), and it returned `Tylenol` and
+   `Albuterol inhaler` where the labels use generic ingredient names.
+3. **Failing tests first.** I added one `llm` test for each of those four cases.
+   All of them, and the dev gate, failed against v1.
+4. **Fix the specification, not the scorer.** Prompt `v2` states the labelling
+   rules in general terms. I did not edit the scorer to accept "albuterol
+   inhaler", and I kept `v1` so the two runs stay comparable.
+5. **Verify.** All `llm` tests passed. Two v2 runs from the committed code
+   both scored strict F1 **1.000**. `code-setup compare` listed the four
+   examples as `fixed` and none as broken.
+
+| Run | Prompt | strict F1 | Exact examples |
+|---|---|---|---|
+| baseline | rules | 0.848 | 12 / 16 |
+| llm-v1 | v1 | 0.824 | 12 / 16 |
+| llm-v2 (two runs) | v2 | 1.000 | 16 / 16 |
+
+Sixteen dev examples are not much evidence, and a perfect dev score after tuning
+on dev can mean overfitting. The test split is the check for that: run it once,
+with v2 frozen.
+
+**What to ask the agent.** "Run the dev eval, read the errors from the MLflow
+run, write a failing test for each class of error, fix the prompt or extractor,
+and show me `code-setup compare` for the before and after runs. Cite both run
+IDs in the issue." The project's [`AGENTS.md`](AGENTS.md) holds the rules that
+keep this honest: dev split only, no loosening the scorer, and never lower the gate.
+
 ### 4. Guardrails that do not depend on the agent following rules
 
 - **Project plugins or hooks** that block dangerous tool calls (lapidary's path guard).
