@@ -57,3 +57,15 @@ if command -v bd >/dev/null 2>&1; then
   if [ "$_bd_exit" -ne 0 ]; then exit "$_bd_exit"; fi
 fi
 # --- END BEADS INTEGRATION v1.3.4 ---
+
+# Project addition (outside the beads markers, so `bd hooks install` keeps it).
+# Offline suite only; the llm tests need model credentials. Skip with --no-verify.
+if command -v uv >/dev/null 2>&1; then
+  echo >&2 "pre-push: running offline tests (uv run pytest -q)"
+  uv run --locked pytest -q || {
+    echo >&2 "pre-push: tests failed; push aborted (use --no-verify to skip)"
+    exit 1
+  }
+else
+  echo >&2 "pre-push: uv not found; skipping tests"
+fi

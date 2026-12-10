@@ -379,6 +379,11 @@ bd doctor       # health check
 - installs hooks for Claude Code, Codex, and Cursor, and git hooks in `.beads/hooks/`;
 - **makes a git commit** of all of the above.
 
+The git hooks keep anything you add outside the `BEGIN/END BEADS INTEGRATION`
+markers, so they are a convenient place for project checks. This repo's
+`.beads/hooks/pre-push` runs the offline suite (`uv run pytest -q`) and aborts
+the push if it fails; `git push --no-verify` skips it.
+
 Use `--skip-agents` or `--skip-hooks` if you don't want those files. OpenCode
 reads the generated `AGENTS.md`, so `bd setup opencode` is only needed in a repo
 that was initialized with `--skip-agents`.
