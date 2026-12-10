@@ -635,7 +635,7 @@ content: Iterate on dev only. Fix the prompt or extractor, never the scorer or t
 3. Install opencode 2 and copy `examples/opencode.json`
 4. Install herdr, then `herdr integration install opencode`
 5. Skills: copy `beads` + `land-the-plane`; `npx skills add marimo-team/skills`
-6. In a project with a remote: `bd init`, `bd dolt push`, **Verify** in `AGENTS.md`
+6. New project: `uvx copier copy --trust gh:NUCATS-D3/agent-project-template x`
 7. Start MLflow and run `examples/mlflow_tracking.py`
 8. Take one issue from `bd ready` to "land the plane"
 

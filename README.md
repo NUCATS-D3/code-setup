@@ -868,6 +868,13 @@ keep this honest: dev split only, no loosening the scorer, and never lower the g
 ### 4. Guardrails that do not depend on the agent following rules
 
 - **Project plugins or hooks** that block dangerous tool calls (lapidary's path guard).
+- **A pre-commit check for PHI and secrets.** Projects created from the template
+  (below) block commits with likely SSNs, MRNs, dates of birth, phone numbers,
+  patient emails, API keys, and data files such as `.csv` or `.parquet`, and CI
+  repeats the check because `--no-verify` skips local hooks. Findings show the
+  file and line, never the matched text, so the check does not copy PHI into an
+  agent's log. Patterns cannot catch names or free text: it is a guardrail, not
+  de-identification.
 - **Permission rules for secrets.** OpenCode asks before reading `*.env` files by
   default, but not `.envrc`. Add deny rules to `~/.config/opencode/opencode.json`:
 
@@ -915,6 +922,27 @@ files follow-up work and leaves a handoff that the next session can start from w
 
 ---
 
+## Start a new project from the template
+
+[NUCATS-D3/agent-project-template](https://github.com/NUCATS-D3/agent-project-template)
+packages the per-project parts of this setup as a
+[Copier](https://copier.readthedocs.io/) template. After the one-time machine
+setup below:
+
+```sh
+cd ~/projects
+uvx copier copy --trust gh:NUCATS-D3/agent-project-template my-project
+```
+
+It asks for the project name, the Azure key set (`IIL`, `AIDA`, or none), extra
+tokens, the MLflow experiment, and whether to add a marimo notebook. You get a
+uv project with `.envrc` (`use azure`, no keys), an `opencode.json` that picks
+the matching model, an `AGENTS.md` with a Verify block and rules, the
+land-the-plane skill, an `llm` test marker, CI, and the PHI and secrets
+pre-commit check. `--trust` lets it run `git init`, `uv lock`, `bd init`, and
+`direnv allow`. When the template improves, `uvx copier update --trust` merges
+the changes into an existing project.
+
 ## Getting started checklist
 
 - [ ] Install the prerequisites (top of this README), get access to the repo, `gh auth login`, and clone it; add the direnv hook to `~/.zshrc`
@@ -922,6 +950,6 @@ files follow-up work and leaves a handoff that the next session can start from w
 - [ ] Install opencode (prerequisites); copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/`, change the resource URLs and model names to your deployments, and add the secrets deny rules (section 7). Its providers already read the key files with `{file:...}` (section 3)
 - [ ] Install herdr (prerequisites); run `herdr integration install opencode`
 - [ ] Install skills into `~/.agents/skills/`: copy this repo's `.agents/skills/beads` and `.agents/skills/land-the-plane`, and run `npx skills add marimo-team/skills --skill marimo-notebook -g`
-- [ ] In a project with a GitHub remote: `bd init`, `bd dolt push`, and add a **Verify** section to the generated `AGENTS.md`. Without a remote, `bd dolt push` only prints "No remote is configured — skipping"
+- [ ] Create a project with `uvx copier copy --trust gh:NUCATS-D3/agent-project-template <name>` (it runs `bd init` and installs the PHI check), or in an existing project run `bd init` and add a **Verify** section to `AGENTS.md`. After adding a GitHub remote, `bd dolt push`; without one it only prints "No remote is configured — skipping"
 - [ ] Start the local MLflow server (section 6), set the tracking URI, and run `examples/mlflow_tracking.py`
 - [ ] Try one issue from start to finish: `bd ready`, agent implements, show the test output, "land the plane"
