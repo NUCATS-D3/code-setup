@@ -43,6 +43,7 @@ custom_css: slides.css
 | OpenCode | The agent: models, instructions, skills, plugins | 10 min |
 | Beads | An issue tracker that agents use and that lasts | 10 min |
 | marimo | Reactive notebooks stored as plain `.py` files | 5 min |
+| MLflow | Traceable experiment runs and comparisons | 10 min |
 | Verification | Checking agent work before you trust it | 10 min |
 
 ---
@@ -62,6 +63,7 @@ opencode ──► global AGENTS.md, skills, project AGENTS.md
         │
         ├──► bd ready / bd show / bd close   (what to work on, what was done)
         ├──► marimo notebooks                 (analysis the agent can edit)
+        ├──► MLflow runs                      (traceable experiment results)
         └──► tests, acceptance suite, review  (evidence the work is correct)
 ```
 
@@ -399,8 +401,96 @@ uvx marimo convert old.ipynb -o new.py   # convert from Jupyter
 ---
 
 <!-- layout: section-break -->
-<!-- chapter: Verification -->
+<!-- chapter: MLflow -->
 <!-- eyebrow: Part 6 -->
+
+## MLflow: experiment tracking
+
+---
+
+<!-- size: large -->
+
+## Give every result a run ID
+
+- Log **parameters, metrics, models, and artifacts** for each experiment
+- direnv selects the tracking server; scripts and marimo notebooks log runs
+- Beads holds the task and acceptance criteria; MLflow holds experiment evidence
+- Compare runs in the UI, and cite their IDs in the agent's report
+
+---
+
+## Start a local tracking server
+
+```sh
+uvx --from 'mlflow>=3.0,<4' mlflow server \
+  --host 127.0.0.1 --port 5000 \
+  --backend-store-uri sqlite:///mlflow.db \
+  --artifacts-destination ./mlartifacts
+```
+
+In `.envrc`, then `direnv allow`:
+
+```sh
+export MLFLOW_TRACKING_URI="http://127.0.0.1:5000"
+export MLFLOW_EXPERIMENT_NAME="agent-coding-demo"
+export BEADS_ISSUE_ID="<issue-id>"  # optional run tag
+```
+
+Open **http://127.0.0.1:5000**. For remote agents, use a reachable team URI or run the server on that machine and tunnel the UI over SSH.
+
+---
+
+## Log and compare runs
+
+```sh
+uv run examples/mlflow_tracking.py --n-estimators 10
+uv run examples/mlflow_tracking.py --n-estimators 100
+```
+
+- Public Iris dataset; fixed validation split and seed
+- Logs validation accuracy, confusion matrix, fitted model, and run ID
+- Tags the dataset, optional Beads issue, and available git revision
+- Select both runs in the UI to compare them; more trees may give the same accuracy
+
+<!-- notes: Demo: start the local tracking server, run both commands, open agent-coding-demo in the UI and compare runs. The script has inline dependencies that uv installs. -->
+
+---
+
+## In a script or marimo notebook
+
+```python
+import mlflow
+
+mlflow.set_experiment("my-project")
+with mlflow.start_run(run_name="baseline") as run:
+    mlflow.log_params({"seed": 42, "learning_rate": 0.01})
+    # Train and evaluate, then log the measured result:
+    mlflow.log_metric("validation_accuracy", validation_accuracy)
+    mlflow.log_artifact("figures/validation.png")
+    print(run.info.run_id)
+```
+
+In a reactive notebook, use a run button or dedicated training cell so display changes do not trigger new experiments.
+
+---
+
+<!-- size: large -->
+
+## Agent workflow
+
+- Use **`MlflowClient`** with the same tracking URI to retrieve run metrics and artifacts
+- Ask: "Compare these two run IDs and cite their metrics in the Beads issue"
+- Compare the same dataset version, split, and metric definition
+- Iterate on validation data; use the final test split once
+- Log only artifacts approved for the server; keep credentials in your secret store
+
+<!-- notes: The README includes a MlflowClient search example. Tracking provides evidence; acceptance checks still decide correctness. -->
+
+---
+
+<!-- layout: section-break -->
+<!-- chapter: Verification -->
+<!-- eyebrow: Part 7 -->
 
 ## Verification: an agent saying "done" proves nothing
 
@@ -442,7 +532,7 @@ The agent should never have to guess how to test.
 - "Run the tests and **show me the output**"
 - Bug fixes: **write a failing test first**, show it fail, then show it pass
 - UI: screenshot in `herdr-web-browser`, then check the console and network
-- Data and ML: **every number cites a run id**; the test split is used once
+- Data and ML: **every reported metric cites an MLflow run ID**; the test split is used once
 
 ---
 
@@ -469,7 +559,8 @@ The agent should never have to guess how to test.
 4. Install herdr, then `herdr integration install opencode`
 5. Skills in `~/.agents/skills/`: `beads`, `land-the-plane`, `marimo-notebook`
 6. In a project: `bd init`, `bd dolt push`, and a **Verify** section in `AGENTS.md`
-7. Take one issue from `bd ready` to "land the plane"
+7. Start MLflow and run `examples/mlflow_tracking.py`
+8. Take one issue from `bd ready` to "land the plane"
 
 <div class="colloquium-footnote">
 Everything is in the README: github.com/NUCATS-D3/code-setup

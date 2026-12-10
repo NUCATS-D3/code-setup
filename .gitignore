@@ -22,3 +22,8 @@ wheels/
 # colloquium build output
 slides/slides.html
 _site/
+
+# Local MLflow tracking data and artifacts
+mlflow.db*
+mlartifacts/
+mlruns/

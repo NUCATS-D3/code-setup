@@ -14,3 +14,12 @@ export AZURE_ANTHROPIC_ENDPOINT="https://<resource>.services.ai.azure.com/anthro
 export AZURE_ANTHROPIC_API_KEY=${AZURE_OPENAI_API_KEY}
 
 export HF_TOKEN="<token>"
+
+# MLflow: use the local demo server, or your team's tracking server URL
+export MLFLOW_TRACKING_URI="http://127.0.0.1:5000"
+export MLFLOW_EXPERIMENT_NAME="agent-coding-demo"
+# Optional: associate runs with the Beads issue you are working on
+# export BEADS_ISSUE_ID="<issue-id>"
+# For a server using MLflow basic authentication, load these from your secret store:
+# export MLFLOW_TRACKING_USERNAME="<username>"
+# export MLFLOW_TRACKING_PASSWORD="<password>"
