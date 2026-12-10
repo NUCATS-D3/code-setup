@@ -1,0 +1,24 @@
+{"id": "d01", "split": "dev", "text": "Continue metformin 500 mg twice daily.", "medications": [{"name": "metformin", "dose": "500 mg", "frequency": "bid"}]}
+{"id": "d02", "split": "dev", "text": "Started lisinopril 10mg once a day for blood pressure.", "medications": [{"name": "lisinopril", "dose": "10 mg", "frequency": "daily"}]}
+{"id": "d03", "split": "dev", "text": "Patient takes atorvastatin 40 mg at bedtime and aspirin 81 mg daily.", "medications": [{"name": "atorvastatin", "dose": "40 mg", "frequency": "qhs"}, {"name": "aspirin", "dose": "81 mg", "frequency": "daily"}]}
+{"id": "d04", "split": "dev", "text": "No current medications.", "medications": []}
+{"id": "d05", "split": "dev", "text": "Metformin was discontinued last month due to GI upset; now on sitagliptin 100 mg daily.", "medications": [{"name": "sitagliptin", "dose": "100 mg", "frequency": "daily"}]}
+{"id": "d06", "split": "dev", "text": "Allergic to penicillin. Takes levothyroxine 75 mcg every morning.", "medications": [{"name": "levothyroxine", "dose": "75 mcg", "frequency": "qam"}]}
+{"id": "d07", "split": "dev", "text": "Ibuprofen 400 mg every 6 hours as needed for pain.", "medications": [{"name": "ibuprofen", "dose": "400 mg", "frequency": "q6h prn"}]}
+{"id": "d08", "split": "dev", "text": "Tylenol 1 g every 8 hours as needed.", "medications": [{"name": "acetaminophen", "dose": "1 g", "frequency": "q8h prn"}]}
+{"id": "d09", "split": "dev", "text": "Insulin glargine 20 units nightly.", "medications": [{"name": "insulin glargine", "dose": "20 units", "frequency": "qhs"}]}
+{"id": "d10", "split": "dev", "text": "Omeprazole 20 mg PO QD before breakfast.", "medications": [{"name": "omeprazole", "dose": "20 mg", "frequency": "daily"}]}
+{"id": "d11", "split": "dev", "text": "Patient denies taking any over-the-counter medications; prescribed amlodipine 5 mg once daily.", "medications": [{"name": "amlodipine", "dose": "5 mg", "frequency": "daily"}]}
+{"id": "d12", "split": "dev", "text": "Sertraline 50 mg daily was increased to 100 mg daily today.", "medications": [{"name": "sertraline", "dose": "100 mg", "frequency": "daily"}]}
+{"id": "d13", "split": "dev", "text": "Albuterol inhaler 2 puffs every 4 hours as needed for wheezing.", "medications": [{"name": "albuterol", "dose": "2 puffs", "frequency": "q4h prn"}]}
+{"id": "d14", "split": "dev", "text": "Methotrexate 15 mg once weekly with folic acid 1 mg daily.", "medications": [{"name": "methotrexate", "dose": "15 mg", "frequency": "weekly"}, {"name": "folic acid", "dose": "1 mg", "frequency": "daily"}]}
+{"id": "d15", "split": "dev", "text": "Family history of diabetes; mother on insulin.", "medications": []}
+{"id": "d16", "split": "dev", "text": "Prednisone 40 mg daily for 5 days, then stop.", "medications": [{"name": "prednisone", "dose": "40 mg", "frequency": "daily"}]}
+{"id": "t01", "split": "test", "text": "Continue losartan 50 mg BID and hydrochlorothiazide 25 mg daily.", "medications": [{"name": "losartan", "dose": "50 mg", "frequency": "bid"}, {"name": "hydrochlorothiazide", "dose": "25 mg", "frequency": "daily"}]}
+{"id": "t02", "split": "test", "text": "Stopped simvastatin because of myalgias; started rosuvastatin 10 mg at night.", "medications": [{"name": "rosuvastatin", "dose": "10 mg", "frequency": "qhs"}]}
+{"id": "t03", "split": "test", "text": "Advil 200 mg q6h prn headache.", "medications": [{"name": "ibuprofen", "dose": "200 mg", "frequency": "q6h prn"}]}
+{"id": "t04", "split": "test", "text": "Patient is allergic to sulfa drugs and takes no regular medications.", "medications": []}
+{"id": "t05", "split": "test", "text": "Apixaban 5 mg twice a day.", "medications": [{"name": "apixaban", "dose": "5 mg", "frequency": "bid"}]}
+{"id": "t06", "split": "test", "text": "Cetirizine 10 mg once daily as needed for allergies.", "medications": [{"name": "cetirizine", "dose": "10 mg", "frequency": "daily prn"}]}
+{"id": "t07", "split": "test", "text": "Brother takes lisinopril; patient takes metoprolol succinate 25 mg daily.", "medications": [{"name": "metoprolol succinate", "dose": "25 mg", "frequency": "daily"}]}
+{"id": "t08", "split": "test", "text": "Cholecalciferol 50,000 units once a week.", "medications": [{"name": "cholecalciferol", "dose": "50000 units", "frequency": "weekly"}]}

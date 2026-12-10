@@ -1,0 +1,62 @@
+import pytest
+
+from code_setup.medeval.normalize import (
+    find_frequency,
+    normalize_dose,
+    normalize_frequency,
+    normalize_name,
+)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("500mg", "500 mg"),
+        ("500 MG", "500 mg"),
+        ("0.50 mg", "0.5 mg"),
+        ("1,000 mg", "1000 mg"),
+        ("50,000 units", "50000 units"),
+        ("20 U", "20 units"),
+        ("75 µg", "75 mcg"),
+        ("2 puffs", "2 puffs"),
+        ("1 g", "1 g"),
+        ("one tablet", "one tablet"),
+        (None, None),
+    ],
+)
+def test_normalize_dose(raw, expected):
+    assert normalize_dose(raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("twice daily", "bid"),
+        ("BID", "bid"),
+        ("b.i.d.", "bid"),
+        ("twice a day", "bid"),
+        ("once a day", "daily"),
+        ("QD", "daily"),
+        ("three times a day", "tid"),
+        ("at bedtime", "qhs"),
+        ("nightly", "qhs"),
+        ("every morning", "qam"),
+        ("once weekly", "weekly"),
+        ("every 6 hours as needed", "q6h prn"),
+        ("q8h PRN", "q8h prn"),
+        ("once daily as needed", "daily prn"),
+        ("as needed", "prn"),
+        ("with meals", "with meals"),
+        (None, None),
+    ],
+)
+def test_normalize_frequency(raw, expected):
+    assert normalize_frequency(raw) == expected
+
+
+def test_find_frequency_returns_none_without_a_schedule():
+    assert find_frequency("for blood pressure.") is None
+
+
+def test_normalize_name_ignores_case_and_punctuation():
+    assert normalize_name("  Insulin  Glargine. ") == "insulin glargine"

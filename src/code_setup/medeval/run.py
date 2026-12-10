@@ -1,0 +1,101 @@
+"""Run an extractor over the evaluation set and log the run to MLflow."""
+
+import os
+import subprocess
+from dataclasses import dataclass
+
+import mlflow
+
+from .dataset import DATASET_NAME, DATASET_VERSION, Example, dataset_sha256
+from .extractors import Extractor
+from .scoring import aggregate, score_example
+
+DEFAULT_EXPERIMENT = "med-extraction-eval"
+
+
+@dataclass
+class EvalResult:
+    run_id: str
+    metrics: dict[str, float]
+    rows: list[dict]
+
+
+def _git_tags() -> dict[str, str]:
+    try:
+        commit = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        dirty = subprocess.check_output(
+            ["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL
+        ).strip()
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return {}
+    return {"git.commit": commit, "git.dirty": str(bool(dirty)).lower()}
+
+
+def run_eval(
+    examples: list[Example],
+    extractor: Extractor,
+    *,
+    split: str,
+    experiment: str = DEFAULT_EXPERIMENT,
+    run_name: str | None = None,
+) -> EvalResult:
+    """Score ``extractor`` on ``examples`` and log everything to one MLflow run.
+
+    The tracking server comes from ``MLFLOW_TRACKING_URI`` (or a URI set with
+    ``mlflow.set_tracking_uri`` before calling).
+    """
+    rows, scores = [], []
+    for example in examples:
+        extraction = extractor.extract(example.text)
+        score = score_example(list(example.medications), extraction.medications)
+        if extraction.error:
+            score.errors.append({"type": "parse_error", "detail": extraction.error})
+        scores.append(score)
+        rows.append(
+            {
+                "id": example.id,
+                "text": example.text,
+                "gold": [m.to_dict() for m in example.medications],
+                "predicted": [m.to_dict() for m in extraction.medications],
+                "exact": score.exact,
+                "errors": score.errors,
+                "raw": extraction.raw,
+                "latency_s": round(extraction.latency_s, 3),
+            }
+        )
+
+    metrics = aggregate(scores)
+    metrics["parse_errors"] = float(sum(1 for r in rows if any(e["type"] == "parse_error" for e in r["errors"])))
+    metrics["mean_latency_s"] = sum(r["latency_s"] for r in rows) / len(rows) if rows else 0.0
+
+    mlflow.set_experiment(experiment)
+    with mlflow.start_run(run_name=run_name) as run:
+        mlflow.log_params(
+            {
+                **extractor.params(),
+                "dataset": f"{DATASET_NAME}-{DATASET_VERSION}",
+                "dataset_sha256": dataset_sha256()[:12],
+                "split": split,
+                "n_examples": len(examples),
+            }
+        )
+        tags = {"dataset.synthetic": "true", **_git_tags()}
+        if issue := os.environ.get("BEADS_ISSUE_ID"):
+            tags["beads.issue"] = issue
+        mlflow.set_tags(tags)
+        mlflow.log_metrics(metrics)
+        if prompt := getattr(extractor, "prompt", None):
+            mlflow.log_text(prompt, "prompt.txt")
+        mlflow.log_dict({"examples": rows}, "predictions.json")
+        mlflow.log_dict(
+            {"errors": [{"id": r["id"], **e} for r in rows for e in r["errors"]]},
+            "errors.json",
+        )
+    return EvalResult(run_id=run.info.run_id, metrics=metrics, rows=rows)
+
+
+def load_predictions(run_id: str) -> dict[str, dict]:
+    data = mlflow.artifacts.load_dict(f"runs:/{run_id}/predictions.json")
+    return {row["id"]: row for row in data["examples"]}

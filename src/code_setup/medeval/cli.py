@@ -1,0 +1,97 @@
+import argparse
+import os
+import sys
+
+import mlflow
+
+from .dataset import load_examples
+from .extractors import DEFAULT_PROMPT, PROMPTS, BaselineExtractor, LLMExtractor
+from .run import DEFAULT_EXPERIMENT, load_predictions, run_eval
+
+HEADLINE = (
+    "strict_f1",
+    "name_f1",
+    "dose_accuracy",
+    "frequency_accuracy",
+    "exact_match_rate",
+    "errors_missed",
+    "errors_spurious",
+    "errors_wrong_dose",
+    "errors_wrong_frequency",
+    "parse_errors",
+)
+
+
+def _tracking_uri() -> str:
+    return os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    if args.split == "test" and not args.final:
+        print("The test split is for the final evaluation; pass --final to use it.", file=sys.stderr)
+        return 2
+    if args.extractor == "baseline":
+        extractor = BaselineExtractor()
+    else:
+        extractor = LLMExtractor(args.model, args.prompt)
+    examples = load_examples(args.split)[: args.limit]
+    mlflow.set_tracking_uri(_tracking_uri())
+    result = run_eval(
+        examples, extractor, split=args.split, experiment=args.experiment, run_name=args.run_name
+    )
+    print(f"run_id={result.run_id}")
+    for key in HEADLINE:
+        print(f"{key}={result.metrics[key]:.3f}")
+    failures = [r for r in result.rows if not r["exact"]]
+    if failures:
+        print(f"\n{len(failures)} of {len(result.rows)} examples not exact:")
+        for row in failures:
+            kinds = ", ".join(sorted({e["type"] for e in row["errors"]}))
+            print(f"  {row['id']}: {kinds}")
+    return 0
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    mlflow.set_tracking_uri(_tracking_uri())
+    client = mlflow.MlflowClient()
+    a, b = client.get_run(args.run_a), client.get_run(args.run_b)
+    if a.data.params.get("dataset_sha256") != b.data.params.get("dataset_sha256") or (
+        a.data.params.get("split") != b.data.params.get("split")
+    ):
+        print("warning: the runs used different datasets or splits", file=sys.stderr)
+    print(f"{'metric':24} {'A':>8} {'B':>8} {'B-A':>8}")
+    for key in HEADLINE:
+        va, vb = a.data.metrics.get(key, float("nan")), b.data.metrics.get(key, float("nan"))
+        print(f"{key:24} {va:8.3f} {vb:8.3f} {vb - va:+8.3f}")
+    rows_a, rows_b = load_predictions(args.run_a), load_predictions(args.run_b)
+    changed = [i for i in rows_a if i in rows_b and rows_a[i]["exact"] != rows_b[i]["exact"]]
+    if changed:
+        print("\nexamples that changed:")
+        for i in changed:
+            status = "fixed" if rows_b[i]["exact"] else "broke"
+            print(f"  {i}: {status}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="code-setup", description="Medication-extraction eval demo")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_eval = sub.add_parser("eval", help="run an extractor on the eval set and log to MLflow")
+    p_eval.add_argument("--extractor", choices=["baseline", "llm"], default="llm")
+    p_eval.add_argument("--model", default="gpt-6.2-sol")
+    p_eval.add_argument("--prompt", choices=sorted(PROMPTS), default=DEFAULT_PROMPT)
+    p_eval.add_argument("--split", choices=["dev", "test"], default="dev")
+    p_eval.add_argument("--final", action="store_true", help="allow the test split")
+    p_eval.add_argument("--limit", type=int)
+    p_eval.add_argument("--experiment", default=DEFAULT_EXPERIMENT)
+    p_eval.add_argument("--run-name")
+    p_eval.set_defaults(func=cmd_eval)
+
+    p_cmp = sub.add_parser("compare", help="compare two runs' metrics and per-example results")
+    p_cmp.add_argument("run_a")
+    p_cmp.add_argument("run_b")
+    p_cmp.set_defaults(func=cmd_compare)
+
+    args = parser.parse_args(argv)
+    return args.func(args)

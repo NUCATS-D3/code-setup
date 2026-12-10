@@ -1,0 +1,33 @@
+[project]
+name = "code-setup"
+version = "0.1.0"
+description = "Team tutorial on an agent coding setup, with an eval-driven LLM demo"
+readme = "README.md"
+authors = [
+    { name = "Will Thompson", email = "wkt@northwestern.edu" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "marimo>=0.26.1",
+    "mlflow>=3,<4",
+    "openai>=2",
+]
+
+[project.scripts]
+code-setup = "code_setup:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not llm'"
+markers = ["llm: calls the real model endpoint (opt in with -m llm)"]
+# MLflow's own SQLAlchemy usage, not ours.
+filterwarnings = ["ignore::DeprecationWarning:mlflow.*", "ignore:.*noload.*"]

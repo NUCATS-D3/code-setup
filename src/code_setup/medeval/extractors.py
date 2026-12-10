@@ -1,0 +1,202 @@
+"""Extractors turn a note into a list of medications.
+
+``BaselineExtractor`` is a deterministic, offline rule-based extractor: tests and
+CI use it, and it gives the LLM something to beat. ``LLMExtractor`` calls a chat
+model through an OpenAI-compatible endpoint (Azure AI Foundry's ``/openai/v1``).
+"""
+
+import json
+import os
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Protocol
+
+from .dataset import Medication
+from .normalize import DOSE_PATTERN, find_frequency
+
+
+@dataclass
+class Extraction:
+    medications: list[Medication]
+    raw: str = ""
+    error: str | None = None
+    latency_s: float = 0.0
+    usage: dict[str, int] = field(default_factory=dict)
+
+
+class Extractor(Protocol):
+    name: str
+
+    def params(self) -> dict[str, str]: ...
+
+    def extract(self, text: str) -> Extraction: ...
+
+
+# Generic names the baseline can recognize. It knows nothing about brand names,
+# negation, discontinued drugs, or whose medication it is.
+LEXICON = (
+    "acetaminophen",
+    "albuterol",
+    "amlodipine",
+    "apixaban",
+    "aspirin",
+    "atorvastatin",
+    "cetirizine",
+    "cholecalciferol",
+    "folic acid",
+    "gabapentin",
+    "hydrochlorothiazide",
+    "ibuprofen",
+    "insulin",
+    "insulin glargine",
+    "levothyroxine",
+    "lisinopril",
+    "losartan",
+    "metformin",
+    "methotrexate",
+    "metoprolol",
+    "metoprolol succinate",
+    "omeprazole",
+    "prednisone",
+    "rosuvastatin",
+    "sertraline",
+    "simvastatin",
+    "sitagliptin",
+    "warfarin",
+)
+# Longest first, so "insulin glargine" wins over "insulin".
+_DRUG_PATTERN = re.compile(
+    r"\b(" + "|".join(re.escape(d) for d in sorted(LEXICON, key=len, reverse=True)) + r")\b",
+    re.IGNORECASE,
+)
+
+
+class BaselineExtractor:
+    name = "baseline"
+
+    def params(self) -> dict[str, str]:
+        return {"extractor": self.name, "lexicon_size": str(len(LEXICON))}
+
+    def extract(self, text: str) -> Extraction:
+        start = time.perf_counter()
+        mentions = list(_DRUG_PATTERN.finditer(text))
+        medications = []
+        for i, mention in enumerate(mentions):
+            end = mentions[i + 1].start() if i + 1 < len(mentions) else len(text)
+            window = text[mention.end() : end]
+            dose = DOSE_PATTERN.search(window)
+            medications.append(
+                Medication(
+                    name=mention.group(1).lower(),
+                    dose=dose.group(0) if dose else None,
+                    frequency=find_frequency(window),
+                )
+            )
+        return Extraction(medications, latency_s=time.perf_counter() - start)
+
+
+PROMPTS = {
+    "v1": (
+        "Extract the medications from the clinical note.\n"
+        'Return JSON: {"medications": [{"name": str, "dose": str | null, '
+        '"frequency": str | null}]}. Use null when a value is not stated.'
+    ),
+}
+DEFAULT_PROMPT = "v1"
+
+
+class ParseError(ValueError):
+    pass
+
+
+def parse_response(raw: str) -> list[Medication]:
+    """Parse the model's JSON reply into medications."""
+    text = raw.strip()
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
+    if fenced:
+        text = fenced.group(1)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ParseError(f"not JSON: {exc}") from exc
+    items = data.get("medications") if isinstance(data, dict) else data
+    if not isinstance(items, list):
+        raise ParseError("expected a 'medications' list")
+    medications = []
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+            raise ParseError(f"medication without a name: {item!r}")
+        dose, frequency = item.get("dose"), item.get("frequency")
+        medications.append(
+            Medication(
+                name=item["name"],
+                dose=None if dose is None else str(dose),
+                frequency=None if frequency is None else str(frequency),
+            )
+        )
+    return medications
+
+
+Complete = Callable[[list[dict]], tuple[str, dict[str, int]]]
+
+
+def openai_complete(model: str) -> Complete:
+    """Build a completion function for the Azure OpenAI v1 endpoint in the environment."""
+    from openai import OpenAI
+
+    base_url = os.environ.get("AZURE_OPENAI_BASE_URL") or os.environ.get("AZURE_OPENAI_ENDPOINT")
+    api_key = os.environ.get("AZURE_OPENAI_API_KEY")
+    if not base_url or not api_key:
+        raise RuntimeError(
+            "Set AZURE_OPENAI_BASE_URL and AZURE_OPENAI_API_KEY (for example in .envrc)."
+        )
+    client = OpenAI(base_url=base_url, api_key=api_key)
+
+    def complete(messages: list[dict]) -> tuple[str, dict[str, int]]:
+        response = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            response_format={"type": "json_object"},
+        )
+        usage = {}
+        if response.usage:
+            usage = {
+                "prompt_tokens": response.usage.prompt_tokens,
+                "completion_tokens": response.usage.completion_tokens,
+            }
+        return response.choices[0].message.content or "", usage
+
+    return complete
+
+
+class LLMExtractor:
+    name = "llm"
+
+    def __init__(self, model: str, prompt_version: str = DEFAULT_PROMPT, complete: Complete | None = None):
+        if prompt_version not in PROMPTS:
+            raise ValueError(f"unknown prompt {prompt_version!r}; have {sorted(PROMPTS)}")
+        self.model = model
+        self.prompt_version = prompt_version
+        self.complete = complete or openai_complete(model)
+
+    @property
+    def prompt(self) -> str:
+        return PROMPTS[self.prompt_version]
+
+    def params(self) -> dict[str, str]:
+        return {"extractor": self.name, "model": self.model, "prompt_version": self.prompt_version}
+
+    def extract(self, text: str) -> Extraction:
+        messages = [
+            {"role": "system", "content": self.prompt},
+            {"role": "user", "content": text},
+        ]
+        start = time.perf_counter()
+        raw, usage = self.complete(messages)
+        latency = time.perf_counter() - start
+        try:
+            medications, error = parse_response(raw), None
+        except ParseError as exc:
+            medications, error = [], str(exc)
+        return Extraction(medications, raw=raw, error=error, latency_s=latency, usage=usage)

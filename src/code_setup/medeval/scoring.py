@@ -1,0 +1,95 @@
+"""Compare predicted medications with the gold labels.
+
+A prediction matches a gold medication when their normalized names are equal.
+A match is *strict* when the normalized dose and frequency are equal as well.
+"""
+
+from collections import Counter
+from dataclasses import dataclass, field
+
+from .dataset import Medication
+from .normalize import normalize_dose, normalize_frequency, normalize_name
+
+
+@dataclass
+class ExampleScore:
+    gold: int = 0
+    predicted: int = 0
+    name_matches: int = 0
+    strict_matches: int = 0
+    dose_correct: int = 0
+    frequency_correct: int = 0
+    errors: list[dict] = field(default_factory=list)
+
+    @property
+    def exact(self) -> bool:
+        return self.strict_matches == self.gold == self.predicted
+
+
+def _key(m: Medication) -> tuple:
+    return (
+        normalize_name(m.name),
+        normalize_dose(m.dose),
+        normalize_frequency(m.frequency),
+    )
+
+
+def score_example(gold: list[Medication], predicted: list[Medication]) -> ExampleScore:
+    score = ExampleScore(gold=len(gold), predicted=len(predicted))
+    unmatched = [_key(p) for p in predicted]
+    for g in gold:
+        g_name, g_dose, g_freq = _key(g)
+        hit = next((p for p in unmatched if p[0] == g_name), None)
+        if hit is None:
+            score.errors.append({"type": "missed", "gold": g.to_dict()})
+            continue
+        unmatched.remove(hit)
+        score.name_matches += 1
+        _, p_dose, p_freq = hit
+        score.dose_correct += p_dose == g_dose
+        score.frequency_correct += p_freq == g_freq
+        if p_dose == g_dose and p_freq == g_freq:
+            score.strict_matches += 1
+        if p_dose != g_dose:
+            score.errors.append(
+                {"type": "wrong_dose", "name": g_name, "gold": g_dose, "predicted": p_dose}
+            )
+        if p_freq != g_freq:
+            score.errors.append(
+                {"type": "wrong_frequency", "name": g_name, "gold": g_freq, "predicted": p_freq}
+            )
+    for name, dose, freq in unmatched:
+        score.errors.append(
+            {"type": "spurious", "predicted": {"name": name, "dose": dose, "frequency": freq}}
+        )
+    return score
+
+
+def _ratio(numerator: int, denominator: int) -> float:
+    return numerator / denominator if denominator else 1.0
+
+
+def _f1(precision: float, recall: float) -> float:
+    return 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+
+
+def aggregate(scores: list[ExampleScore]) -> dict[str, float]:
+    gold = sum(s.gold for s in scores)
+    predicted = sum(s.predicted for s in scores)
+    names = sum(s.name_matches for s in scores)
+    strict = sum(s.strict_matches for s in scores)
+    metrics = {
+        "name_precision": _ratio(names, predicted),
+        "name_recall": _ratio(names, gold),
+        "strict_precision": _ratio(strict, predicted),
+        "strict_recall": _ratio(strict, gold),
+        "dose_accuracy": _ratio(sum(s.dose_correct for s in scores), names),
+        "frequency_accuracy": _ratio(sum(s.frequency_correct for s in scores), names),
+        "exact_match_rate": _ratio(sum(s.exact for s in scores), len(scores)),
+    }
+    metrics["name_f1"] = _f1(metrics["name_precision"], metrics["name_recall"])
+    metrics["strict_f1"] = _f1(metrics["strict_precision"], metrics["strict_recall"])
+    counts = Counter(e["type"] for s in scores for e in s.errors)
+    for error_type in ("missed", "spurious", "wrong_dose", "wrong_frequency"):
+        metrics[f"errors_{error_type}"] = float(counts[error_type])
+    return metrics
