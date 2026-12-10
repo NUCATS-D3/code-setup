@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths: [slides/**, .github/workflows/pages.yml]
   workflow_dispatch:
+    inputs:
+      force_retry:
+        description: "Test the retry: make the first deploy attempt look for a missing artifact"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -34,5 +39,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
-      - id: deployment
+      # The artifact list can lag the upload, so the first lookup sometimes finds
+      # nothing ("No artifacts named github-pages"); see actions/deploy-pages#451.
+      # Retry only the deploy step: re-running the job would upload a second
+      # artifact and fail with "Multiple artifacts" instead.
+      - id: deploy
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+        with:
+          artifact_name: ${{ inputs.force_retry && 'missing-artifact-retry-test' || 'github-pages' }}
+      - name: Wait for the artifact list to catch up
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 20
+      - id: deploy-retry
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v5
