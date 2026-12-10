@@ -101,17 +101,20 @@ content: Required for every new or changed `.envrc`.
 
 ---
 
-## Keys in one file, `.envrc` names a set
+## Keys in files, `.envrc` names a set
 
 <!-- columns: 50/50 -->
 
-**`~/.config/secrets/azure.env`** (mode 600)
+**`~/.config/secrets/azure/`** (mode 700)
 
-```sh
-export AZURE_OPENAI_ENDPOINT_IIL="https://..."
-export AZURE_OPENAI_API_KEY_IIL="..."
-export AZURE_OPENAI_API_KEY_AIDA="..."
-# ...
+```text
+IIL/
+  openai-endpoint
+  openai-api-key       (600)
+  anthropic-endpoint
+  anthropic-api-key    (600)
+AIDA/
+  ...the same files
 ```
 
 |||
@@ -247,19 +250,27 @@ content: The app runs on herdr-core (`hc`), with its own machine list and probab
 
 ---
 
-## No keys in the config file
+## Keys from files, one provider per resource
 
 ```json
-"azure-claude": {
+"azure-claude-aida": {
   "canonical": "anthropic",
-  "env": ["AZURE_ANTHROPIC_API_KEY"],
   "package": "@opencode/ai/providers/anthropic",
-  "settings": { "baseURL": "https://<res>.services.ai.azure.com/anthropic/v1" },
-  "models": { "claude-opus-5-5": { "name": "Claude Opus 5.5" } }
+  "settings": {
+    "baseURL": "https://<aida>.services.ai.azure.com/anthropic/v1",
+    "apiKey": "{file:~/.config/secrets/azure/AIDA/anthropic-api-key}"
+  }
 }
 ```
 
-The config names the environment variable, and direnv supplies the key. Without an `.envrc`, the agent has no key. That is deliberate.
+<div class="text-sm">
+
+- OpenCode's **background service ignores your terminal's environment**: a fake key exported in the terminal still got an answer
+- So providers read the **same key files** as direnv, and each resource is its own provider
+- A project picks a resource by picking a model: `{"model": "azure-claude-aida/claude-opus-5-5"}` in its `opencode.json`
+- After rotating a key: `touch ~/.config/opencode/opencode.json` to reload
+
+</div>
 
 ---
 

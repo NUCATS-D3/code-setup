@@ -4,7 +4,7 @@
 # Inherit variables from a parent directory's .envrc (optional)
 # source_up
 
-# Azure endpoints and keys come from ~/.config/secrets/azure.env; name the set to use.
+# Azure endpoints and keys come from ~/.config/secrets/azure/<SET>/; name the set to use.
 # Needs examples/direnv-lib/azure.sh installed in ~/.config/direnv/lib/.
 use azure IIL
 

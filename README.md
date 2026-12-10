@@ -68,21 +68,31 @@ the agent's configuration.
    fi
    ```
 
-2. Keep the keys in **one file outside every project**, readable only by you.
-   See [`examples/azure.env.example`](examples/azure.env.example). Each Azure
-   resource gets a suffix, so one file can hold several:
+2. Keep the keys **outside every project**, readable only by you, with **one
+   file per value**. Each Azure resource is a key set with its own folder:
 
-   ```sh
-   mkdir -p ~/.config/secrets && chmod 700 ~/.config/secrets
-   # write ~/.config/secrets/azure.env, then:
-   chmod 600 ~/.config/secrets/azure.env
+   ```text
+   ~/.config/secrets/azure/          (mode 700)
+   ├── IIL/                          one folder per Azure resource
+   │   ├── openai-endpoint           https://<resource>.services.ai.azure.com/openai/v1
+   │   ├── openai-base-url           usually the same as openai-endpoint
+   │   ├── openai-api-key            (mode 600)
+   │   ├── anthropic-endpoint        https://<resource>.services.ai.azure.com/anthropic/v1
+   │   └── anthropic-api-key         (mode 600)
+   └── AIDA/
+       └── ...the same five files
    ```
 
+   One value per file lets direnv (below) and OpenCode (section 3) read the
+   **same** key files, so each key is stored exactly once. Write the files
+   without a trailing newline:
+
    ```sh
-   # ~/.config/secrets/azure.env
-   export AZURE_OPENAI_ENDPOINT_IIL="https://<resource>.services.ai.azure.com/openai/v1"
-   export AZURE_OPENAI_API_KEY_IIL="..."
-   # ...the same names with _AIDA for a second resource
+   mkdir -m 700 -p ~/.config/secrets/azure ~/.config/secrets/azure/IIL
+   cd ~/.config/secrets/azure/IIL
+   (umask 077
+    printf '%s' 'https://<resource>.services.ai.azure.com/openai/v1' > openai-endpoint
+    pbpaste | tr -d '\n' > openai-api-key)   # copy the key in the Azure portal first
    ```
 
 3. Install the helpers. direnv loads every file in `~/.config/direnv/lib/`
@@ -93,11 +103,11 @@ the agent's configuration.
    cp examples/direnv-lib/azure.sh examples/direnv-lib/secrets.sh ~/.config/direnv/lib/
    ```
 
-   `use azure IIL` reads the secrets file in a subshell and exports the standard
-   names that the tools expect (`AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`,
-   and so on) from the `_IIL` set only. The other set's keys never reach that
-   project's environment. direnv also watches the secrets file, so a rotated key
-   is picked up on the next prompt.
+   `use azure IIL` reads `~/.config/secrets/azure/IIL/` and exports the standard
+   names that scripts and SDKs expect (`AZURE_OPENAI_ENDPOINT`,
+   `AZURE_OPENAI_API_KEY`, and so on) from that set only. The other set's keys
+   never reach the project's environment. direnv also watches the key files, so
+   a rotated key is picked up on the next prompt.
 
    Other tokens (Hugging Face, Kaggle, and so on) go in a second file,
    `~/.config/secrets/tokens.env` (see
@@ -122,8 +132,9 @@ the agent's configuration.
 
 ### Layout I use
 
-- `~/.config/secrets/azure.env` holds every Azure key, and `tokens.env` every
-  other token. They are the only files to edit when a key is rotated.
+- `~/.config/secrets/azure/<SET>/` holds every Azure key, and
+  `~/.config/secrets/tokens.env` every other token. They are the only files to
+  edit when a key is rotated.
 - `~/projects/.envrc` says `use azure IIL`, the default for everything under `~/projects`.
 - A project on a different resource (for example `~/projects/feinberg/copal`)
   has its own `.envrc` with `use azure AIDA`.
@@ -293,14 +304,16 @@ ssh <server> mkdir -p .config/opencode
 scp ~/.config/opencode/opencode.json <server>:.config/opencode/
 ```
 
-Finally, give the server the keys the same way as your laptop (section 1): the
-secrets file, owner-only, and the `use azure` helper. Then each project's
-`.envrc` there only names a set (`use azure IIL`), followed by `direnv allow`.
+Finally, give the server the keys the same way as your laptop (sections 1 and
+3): the key-set folder, owner-only, the helpers, and the OpenCode config that
+reads the key files. Then each project's `.envrc` there only names a set
+(`use azure IIL`), followed by `direnv allow`.
 
 ```sh
-ssh <server> 'mkdir -p ~/.config/direnv/lib && mkdir -m 700 -p ~/.config/secrets'
-scp -p ~/.config/secrets/azure.env <server>:.config/secrets/   # keeps mode 600
+ssh <server> 'mkdir -p ~/.config/direnv/lib ~/.config/opencode && mkdir -m 700 -p ~/.config/secrets/azure'
+scp -rp ~/.config/secrets/azure/IIL <server>:.config/secrets/azure/   # keeps modes 700/600
 scp ~/.config/direnv/lib/{azure,secrets}.sh <server>:.config/direnv/lib/
+scp ~/.config/opencode/opencode.json <server>:.config/opencode/
 ```
 
 Copy only the key sets that the server's projects need. A shared server's admins
@@ -309,19 +322,13 @@ setup from your laptop through the app's connection:
 
 ```sh
 hc exec --on <machine> 'bash -lc "opencode --version; direnv version"'
+hc exec --on <machine> 'bash -lc "touch ~/.config/opencode/opencode.json; opencode run \"Reply with exactly: OK\""'
 ```
 
-OpenCode runs a background service on each machine, and that service keeps the
-environment it started with. After you install or rotate keys on the server,
-restart it from a project folder, then check a model:
-
-```sh
-hc exec --on <machine> 'bash -lc "cd ~/<project> && direnv exec . opencode service restart"'
-hc exec --on <machine> 'bash -lc "cd ~/<project> && direnv exec . opencode run \"Reply with exactly: OK\""'
-```
-
-Without the restart, the server's agents keep using the old keys, and Azure
-answers "Access denied due to invalid subscription key".
+If OpenCode's providers read keys from the environment instead (an `env`
+field), the server's background service keeps the keys it started with: after
+installing or rotating keys, run `opencode service restart`, or Azure answers
+"Access denied due to invalid subscription key".
 
 **Demo:** in the Herdr app, open a workspace on the server machine, start
 `opencode` in a project there, and show its status in the sidebar next to your
@@ -346,10 +353,19 @@ point it at Claude and GPT models hosted on our Azure AI Foundry resource.
 <project>/AGENTS.md      # project instructions (CLAUDE.md can just contain "@AGENTS.md")
 ```
 
-### Providers: no keys in the config file
+### Providers: keys from files, not the environment
 
-`opencode.json` only names the environment variable. The key itself comes from
-direnv (section 1). See [`examples/opencode.json`](examples/opencode.json):
+OpenCode runs one **background service** per machine, and every `opencode`
+you start in any project talks to it. The service keeps the environment it
+started with and **ignores your terminal's environment**. I tested this: with a
+fake key exported in the terminal, a call still succeeded using the service's
+key. So a provider that reads its key from an environment variable (the `env`
+field) gets whatever key the service happened to start with, not the project's,
+and keeps a rotated key until the service restarts.
+
+Instead, each provider reads its key file from section 1 with `{file:...}`, and
+each Azure resource is its own provider. See
+[`examples/opencode.json`](examples/opencode.json):
 
 ```json
 {
@@ -357,57 +373,63 @@ direnv (section 1). See [`examples/opencode.json`](examples/opencode.json):
   "model": "azure-claude/claude-opus-5-5",
   "providers": {
     "azure-claude": {
-      "name": "Claude on Azure",
+      "name": "Claude on Azure (IIL)",
       "canonical": "anthropic",
-      "env": ["AZURE_ANTHROPIC_API_KEY"],
       "package": "@opencode/ai/providers/anthropic",
-      "settings": { "baseURL": "https://<resource>.services.ai.azure.com/anthropic/v1" },
-      "models": {
-        "claude-opus-5-5": { "name": "Claude Opus 5.5", "limit": { "context": 1000000, "output": 128000 } }
-      }
+      "settings": {
+        "baseURL": "https://<iil-resource>.services.ai.azure.com/anthropic/v1",
+        "apiKey": "{file:~/.config/secrets/azure/IIL/anthropic-api-key}"
+      },
+      "models": { "claude-opus-5-5": { "name": "Claude Opus 5.5" } }
+    },
+    "azure-claude-aida": {
+      "name": "Claude on Azure (AIDA)",
+      "canonical": "anthropic",
+      "package": "@opencode/ai/providers/anthropic",
+      "settings": {
+        "baseURL": "https://<aida-resource>.services.ai.azure.com/anthropic/v1",
+        "apiKey": "{file:~/.config/secrets/azure/AIDA/anthropic-api-key}"
+      },
+      "models": { "claude-opus-5-5": { "name": "Claude Opus 5.5" } }
     }
   }
 }
 ```
 
-Start OpenCode from a directory where direnv loads the intended Azure key.
+The `azure-openai` and `azure-openai-aida` providers follow the same pattern
+with `openai-api-key`. A provider's model names must match the **deployment**
+names on that resource; list them with
+`curl -H "api-key: $AZURE_OPENAI_API_KEY" "${AZURE_OPENAI_ENDPOINT%/openai/v1}/openai/deployments?api-version=2023-03-15-preview"`.
 
-### Rotate the Azure key
+A project picks its resource by picking a model, in its own `opencode.json`:
 
-1. Regenerate the inactive key in Azure and update that set's keys (for
-   example `AZURE_OPENAI_API_KEY_IIL` and `AZURE_ANTHROPIC_API_KEY_IIL`) in
-   `~/.config/secrets/azure.env` (section 1). Every project that uses the set
-   picks up the change; no `.envrc` needs editing. Keep the old key active while
-   you verify the switch.
-2. From a project that uses the set, reload the environment and check
-   OpenCode's credential sources.
+```json
+{ "$schema": "https://opencode.ai/config.json", "model": "azure-claude-aida/claude-opus-5-5" }
+```
 
-   ```sh
-   direnv reload
-   direnv exec . opencode auth list
-   ```
+Or choose per session with `/models`, or per run with
+`opencode run -m azure-openai-aida/gpt-6.1-sol "..."`. The project's
+`use azure` line still sets the keys for its scripts and SDKs (section 1).
 
-   Claude on Azure and OpenAI on Azure should each show an `environment`
-   entry. A `stored` entry for either provider can override the rotated key.
-   If one appears, run the corresponding logout command.
+### Rotate an Azure key
 
-   ```sh
-   direnv exec . opencode auth logout azure-claude 'Claude on Azure'
-   direnv exec . opencode auth logout azure-openai 'OpenAI on Azure'
-   ```
-
-3. Restart OpenCode's background service from the refreshed environment
-   and verify both models through it. Each should reply `OK`.
+1. Regenerate the inactive key in Azure, and write it to the set's key file,
+   for example `~/.config/secrets/azure/IIL/openai-api-key`. direnv projects
+   pick it up on the next prompt; no `.envrc` needs editing. Keep the old key
+   active while you verify the switch.
+2. OpenCode reads `{file:...}` values when it loads its config, so make it
+   reload, then check each provider on that resource. Each should reply `OK`.
 
    ```sh
-   direnv exec . opencode service restart
-   direnv exec . opencode run --archived -m azure-claude/claude-opus-5-5 'Reply with exactly OK.'
-   direnv exec . opencode run --archived -m azure-openai/gpt-6.2-sol 'Reply with exactly OK.'
+   touch ~/.config/opencode/opencode.json      # the service reloads on change
+   opencode run --archived -m azure-openai/gpt-6.2-sol 'Reply with exactly OK.'
+   opencode run --archived -m azure-claude/claude-opus-5-5 'Reply with exactly OK.'
    ```
 
-4. Start a fresh Codex session in the project and send a short prompt.
-   Once both tools work and any other consumers have switched, regenerate
-   the old key in Azure.
+   I tested this both ways: with a fake key in the file, the call fails only
+   after the config reloads, and the restored key works after the next reload.
+3. Start a fresh Codex session in the project and send a short prompt.
+   Once every tool works, regenerate the old key in Azure.
 
 ### Instructions: AGENTS.md
 
@@ -845,6 +867,9 @@ keep this honest: dev split only, no loosening the scorer, and never lower the g
   "permissions": [
     { "action": "read",  "resource": "*.envrc",        "effect": "deny" },
     { "action": "read",  "resource": "*envrc.example", "effect": "allow" },
+    { "action": "read",  "resource": "~/.config/secrets/*",  "effect": "deny" },
+    { "action": "read",  "resource": "~/.config/secrets/**", "effect": "deny" },
+    { "action": "shell", "resource": "*.config/secrets*",    "effect": "deny" },
     { "action": "shell", "resource": "cat *.envrc*",   "effect": "deny" },
     { "action": "shell", "resource": "printenv *",     "effect": "deny" },
     { "action": "shell", "resource": "env",            "effect": "deny" },
@@ -852,9 +877,13 @@ keep this honest: dev split only, no loosening the scorer, and never lower the g
   ]
   ```
 
-  The read rule is reliable, and OpenCode's default rule for `*.env` files
-  covers `~/.config/secrets/azure.env`. Shell rules only catch the commands they
-  name, so also keep keys in the secrets file (section 1), not in `.envrc` itself, and tell
+  The read rules are reliable; I checked that the agent can no longer read even
+  a non-secret endpoint file under `~/.config/secrets/`. OpenCode's default rule
+  only covers `*.env` names, and the key files have no extension, so the
+  explicit rules matter. The shell rule blocks any command that names the
+  secrets folder, including your own setup commands run through the agent, so
+  run those in your terminal. Shell rules only catch the commands they
+  name, so also keep keys in the secrets folder (section 1), not in `.envrc` itself, and tell
   agents in `AGENTS.md` to check secrets by name only. The agent's shell still
   inherits your environment, so for real isolation give agents a separate,
   low-permission key.
@@ -881,7 +910,8 @@ files follow-up work and leaves a handoff that the next session can start from w
 ## Getting started checklist
 
 - [ ] `brew install direnv uv beads`; add the direnv hook to `~/.zshrc`
-- [ ] Put your keys in `~/.config/secrets/azure.env` and `tokens.env` (mode 600), install `examples/direnv-lib/*.sh` in `~/.config/direnv/lib/`, and add `use azure <SET>` and `use secrets tokens ...` to `~/projects/.envrc`; run `direnv allow`
+- [ ] Put your Azure keys in `~/.config/secrets/azure/<SET>/` (one file per value) and other tokens in `~/.config/secrets/tokens.env` (all mode 600), install `examples/direnv-lib/*.sh` in `~/.config/direnv/lib/`, and add `use azure <SET>` and `use secrets tokens ...` to `~/projects/.envrc`; run `direnv allow`
+- [ ] Point OpenCode's providers at the key files with `{file:...}` (section 3), and add the secrets deny rules (section 7)
 - [ ] Install opencode; copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/` and change the resource URLs
 - [ ] Install herdr; run `herdr integration install opencode`
 - [ ] Put skills in `~/.agents/skills/` (start with `beads`, `land-the-plane`, `marimo-notebook`)
