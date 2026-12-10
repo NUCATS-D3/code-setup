@@ -30,3 +30,6 @@ _site/
 mlflow.db*
 mlartifacts/
 mlruns/
+
+# marimo session cache
+__marimo__/

@@ -464,8 +464,23 @@ uvx marimo convert old.ipynb -o new.py  # from Jupyter
 - `jupyter-to-marimo`, `streamlit-to-marimo`: conversions.
 - `marimo-batch`: prepare a notebook for scheduled runs.
 
-**Demo:** open a notebook, ask the agent (with `marimo-pair`) to add a plot of
-some DataFrame, and watch the cell appear and run.
+**Demo:** `examples/demo_notebook.py` holds a small synthetic table of clinic
+visits with a clinic picker, and no chart yet.
+
+```sh
+uvx marimo edit --sandbox --no-token examples/demo_notebook.py
+```
+
+Keep the browser tab open (the agent joins that session), then ask the agent:
+*"Use marimo-pair to add a line chart of monthly visits per clinic, coloured by
+clinic, below the table."* The cell appears and runs in your tab; change the
+clinic picker and the chart follows. `--no-token` lets the agent find the
+server without a token.
+
+Since marimo 0.26 the pairing tools ship with the CLI (`marimo pair list`,
+`marimo pair execute`); the skill's `execute-code.sh` still works but prints a
+deprecation warning. The agent's edits are saved into the `.py` file, so run
+`git checkout examples/demo_notebook.py` to reset the demo.
 
 ---
 
