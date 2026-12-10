@@ -309,8 +309,43 @@ direnv (section 1). See [`examples/opencode.json`](examples/opencode.json):
 }
 ```
 
-So if you start `opencode` in a directory without an `.envrc`, it has no key.
-This is deliberate.
+Start OpenCode from a directory where direnv loads the intended Azure key.
+
+### Rotate the Azure key
+
+1. Regenerate the inactive key in Azure and update `AZURE_OPENAI_API_KEY` in
+   the project's `.envrc`. In this project, Codex uses that variable and
+   `AZURE_ANTHROPIC_API_KEY` references it. Keep the old key active while
+   you verify the switch.
+2. From the project directory, approve the edited file and check OpenCode's
+   credential sources.
+
+   ```sh
+   direnv allow
+   direnv exec . opencode auth list
+   ```
+
+   Claude on Azure and OpenAI on Azure should each show an `environment`
+   entry. A `stored` entry for either provider can override the rotated key.
+   If one appears, run the corresponding logout command.
+
+   ```sh
+   direnv exec . opencode auth logout azure-claude 'Claude on Azure'
+   direnv exec . opencode auth logout azure-openai 'OpenAI on Azure'
+   ```
+
+3. Restart OpenCode's background service from the refreshed environment
+   and verify both models through it. Each should reply `OK`.
+
+   ```sh
+   direnv exec . opencode service restart
+   direnv exec . opencode run --archived -m azure-claude/claude-opus-5-5 'Reply with exactly OK.'
+   direnv exec . opencode run --archived -m azure-openai/gpt-6.2-sol 'Reply with exactly OK.'
+   ```
+
+4. Start a fresh Codex session in the project and send a short prompt.
+   Once both tools work and any other consumers have switched, regenerate
+   the old key in Azure.
 
 ### Instructions: AGENTS.md
 
