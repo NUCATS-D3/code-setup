@@ -128,7 +128,7 @@ direnv loads only the **nearest** `.envrc`. Use `source_up` to inherit from the 
 
 - Agents can read files, so give them keys you can revoke easily
 
-<!-- notes: Demo: cd into the demo directory and watch "direnv: export +AZURE_..."; cd out and watch the variables unload. Use the dummy-key demo directory, not a real project. -->
+<!-- notes: Demo: examples/direnv-demo (fake keys only; script in its README). cd into the parent, team-default, project-a, project-b and run ../show-env.sh in each; point out names-only output, source_up inheritance in project-a, and HF_TOKEN unset in project-b. -->
 
 ---
 

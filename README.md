@@ -113,8 +113,11 @@ export AZURE_OPENAI_API_KEY="..."
 - Agents can read files. A plain-text key in `.envrc` is visible to any agent
   working in that tree, so give agents keys you could revoke without much trouble.
 
-**Demo:** `cd ~/projects/feinberg/copal` and watch `direnv: export +AZURE_...`;
-`cd ..` and watch the variables unload; run `echo $AZURE_OPENAI_ENDPOINT` in each directory.
+**Demo:** use [`examples/direnv-demo`](examples/direnv-demo), which holds only fake
+values, so no real key appears on screen. Its folders show a parent `.envrc`, a
+folder that uses the parent's, one that inherits with `source_up`, and one that
+replaces it. Its README has the script; `show-env.sh` prints the values in each
+folder.
 
 ---
 
