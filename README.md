@@ -713,16 +713,24 @@ from my local MLflow server.
 5. **Verify.** All `llm` tests passed. Two v2 runs from the committed code
    both scored strict F1 **1.000**. `code-setup compare` listed the four
    examples as `fixed` and none as broken.
+6. **Final test run.** I ran `code-setup eval --split test --final` once, with
+   prompt v2 frozen and the code at a clean commit (`e0811ec`). Strict F1 was
+   **1.000**, and all 8 test examples were exactly right (MLflow run
+   `ec4d3c10aa294f2088b104728f3ca21c`). So v2 held up on notes it was not tuned
+   on. Eight synthetic notes are still a small sample: this shows the rules
+   generalise to similar notes, not that the extractor is ready for real ones.
+   Nothing changes after this run; a new prompt would need new held-out data.
 
-| Run | Prompt | strict F1 | Exact examples |
-|---|---|---|---|
-| baseline | rules | 0.848 | 12 / 16 |
-| llm-v1 | v1 | 0.824 | 12 / 16 |
-| llm-v2 (two runs) | v2 | 1.000 | 16 / 16 |
+| Run | Prompt | strict F1 | Exact examples | MLflow run ID |
+|---|---|---|---|---|
+| baseline | rules | 0.848 | 12 / 16 | `b432ceb4`, `ccb0b508` |
+| llm-v1 | v1 | 0.824 | 12 / 16 | `29203187` |
+| llm-v2 (two runs) | v2 | 1.000 | 16 / 16 | `15a34442`, `f06bbdf4` |
+| **test-final-v2** (test split) | v2 | **1.000** | **8 / 8** | `ec4d3c10` |
 
 Sixteen dev examples are not much evidence, and a perfect dev score after tuning
-on dev can mean overfitting. The test split is the check for that: run it once,
-with v2 frozen.
+on dev can mean overfitting. That is why the test split is run only once, with
+v2 frozen (step 6).
 
 **What to ask the agent.** "Run the dev eval, read the errors from the MLflow
 run, write a failing test for each class of error, fix the prompt or extractor,
