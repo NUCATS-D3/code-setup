@@ -41,7 +41,7 @@ Prerequisites (macOS with Homebrew; Linux works the same way through its package
 
 ```sh
 brew install direnv uv beads   # beads installs the `bd` command
-curl -fsSL https://opencode.ai/install | bash
+curl -fsSL https://opencode.ai/v2/install | bash   # OpenCode 2; the /install script without v2 installs OpenCode 1
 # herdr: follow the install instructions at https://herdr.dev
 ```
 
@@ -228,8 +228,43 @@ Things to know:
 - On a Linux server, agents may stop when you log out. If so, Add machine and
   **Settings → Machines** warn you and show the command that fixes it.
 
-**Demo:** open a workspace with two opencode panes on different issues; point at
-the sidebar status; detach, then `herdr --remote aida-mlflow` to show a server session.
+### Preparing a server for agents
+
+The server needs its own copy of the tools, config, and keys, because agents there
+run in the server's shell. Without sudo, everything can go in your home directory
+(this assumes `~/.local/bin` is on the server's `PATH`):
+
+```sh
+# OpenCode 2, without editing shell files; then put it on PATH
+curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
+ln -sf ~/.opencode/bin/opencode ~/.local/bin/opencode
+
+# direnv as a static binary, plus the hook for bash
+curl -fsSL -o ~/.local/bin/direnv \
+  https://github.com/direnv/direnv/releases/latest/download/direnv.linux-amd64
+chmod +x ~/.local/bin/direnv
+echo 'eval "$(direnv hook bash)"' >> ~/.bashrc
+```
+
+Then, from your laptop, copy the OpenCode config. It names the key variables
+but holds no keys:
+
+```sh
+ssh <server> mkdir -p .config/opencode
+scp ~/.config/opencode/opencode.json <server>:.config/opencode/
+```
+
+Finally, on the server, create a `.envrc` with the keys (section 1) in the folder
+above your projects, and run `direnv allow`. Check the setup from your laptop
+through the app's connection:
+
+```sh
+hc exec --on <machine> 'bash -lc "opencode --version; direnv version"'
+```
+
+**Demo:** in the Herdr app, open a workspace on the server machine, start
+`opencode` in a project there, and show its status in the sidebar next to your
+local agents. Close the app and reopen it: the remote agent is still running.
 
 ---
 
