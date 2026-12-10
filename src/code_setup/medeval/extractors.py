@@ -102,8 +102,23 @@ PROMPTS = {
         'Return JSON: {"medications": [{"name": str, "dose": str | null, '
         '"frequency": str | null}]}. Use null when a value is not stated.'
     ),
+    # v2: states the labelling rules that run llm-v1's errors showed were missing.
+    "v2": (
+        "Extract the patient's current medications from the clinical note.\n"
+        "Rules:\n"
+        "- Include only medications the patient is taking now. Skip medications that "
+        "were stopped or discontinued, allergies, and medications taken by anyone "
+        "else, such as family members.\n"
+        "- When a dose changes, report only the current dose.\n"
+        "- name: the generic ingredient name in lowercase (a brand name such as "
+        "Coumadin becomes warfarin). Do not include device or formulation words "
+        "such as inhaler, tablet, or patch.\n"
+        "- dose and frequency: copy them as written in the note, or null when not stated.\n"
+        'Return JSON: {"medications": [{"name": str, "dose": str | null, '
+        '"frequency": str | null}]}. Return {"medications": []} when there are none.'
+    ),
 }
-DEFAULT_PROMPT = "v1"
+DEFAULT_PROMPT = "v2"
 
 
 class ParseError(ValueError):
