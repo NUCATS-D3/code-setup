@@ -124,7 +124,7 @@ export AZURE_OPENAI_API_KEY_AIDA="..."
 use azure IIL
 ```
 
-`use azure` is a short helper in `~/.config/direnv/lib/`.
+`use azure` and `use secrets tokens HF_TOKEN` are short helpers in `~/.config/direnv/lib/`.
 
 direnv loads only the **nearest** `.envrc`; `source_up` inherits from the parent.
 

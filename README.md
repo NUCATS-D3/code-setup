@@ -85,12 +85,12 @@ the agent's configuration.
    # ...the same names with _AIDA for a second resource
    ```
 
-3. Install the `use azure` helper. direnv loads every file in
-   `~/.config/direnv/lib/` before each `.envrc`:
+3. Install the helpers. direnv loads every file in `~/.config/direnv/lib/`
+   before each `.envrc`, and `use <name>` calls the function `use_<name>`:
 
    ```sh
    mkdir -p ~/.config/direnv/lib
-   cp examples/direnv-lib/azure.sh ~/.config/direnv/lib/
+   cp examples/direnv-lib/azure.sh examples/direnv-lib/secrets.sh ~/.config/direnv/lib/
    ```
 
    `use azure IIL` reads the secrets file in a subshell and exports the standard
@@ -99,12 +99,18 @@ the agent's configuration.
    project's environment. direnv also watches the secrets file, so a rotated key
    is picked up on the next prompt.
 
+   Other tokens (Hugging Face, Kaggle, and so on) go in a second file,
+   `~/.config/secrets/tokens.env` (see
+   [`examples/tokens.env.example`](examples/tokens.env.example)).
+   `use secrets tokens HF_TOKEN KAGGLE_API_TOKEN` exports only the names you list.
+
 4. In each project, the `.envrc` then names a key set instead of holding keys.
    See [`examples/envrc.example`](examples/envrc.example):
 
    ```sh
    # ~/projects/feinberg/copal/.envrc
    use azure AIDA
+   use secrets tokens HF_TOKEN
    export MLFLOW_EXPERIMENT_NAME="copal"
    ```
 
@@ -116,8 +122,8 @@ the agent's configuration.
 
 ### Layout I use
 
-- `~/.config/secrets/azure.env` holds every Azure key. It is the only file to
-  edit when a key is rotated.
+- `~/.config/secrets/azure.env` holds every Azure key, and `tokens.env` every
+  other token. They are the only files to edit when a key is rotated.
 - `~/projects/.envrc` says `use azure IIL`, the default for everything under `~/projects`.
 - A project on a different resource (for example `~/projects/feinberg/copal`)
   has its own `.envrc` with `use azure AIDA`.
@@ -294,7 +300,7 @@ secrets file, owner-only, and the `use azure` helper. Then each project's
 ```sh
 ssh <server> 'mkdir -p ~/.config/direnv/lib && mkdir -m 700 -p ~/.config/secrets'
 scp -p ~/.config/secrets/azure.env <server>:.config/secrets/   # keeps mode 600
-scp ~/.config/direnv/lib/azure.sh <server>:.config/direnv/lib/
+scp ~/.config/direnv/lib/{azure,secrets}.sh <server>:.config/direnv/lib/
 ```
 
 Copy only the key sets that the server's projects need. A shared server's admins
@@ -875,7 +881,7 @@ files follow-up work and leaves a handoff that the next session can start from w
 ## Getting started checklist
 
 - [ ] `brew install direnv uv beads`; add the direnv hook to `~/.zshrc`
-- [ ] Put your keys in `~/.config/secrets/azure.env` (mode 600), install `examples/direnv-lib/azure.sh` in `~/.config/direnv/lib/`, and add `use azure <SET>` to `~/projects/.envrc`; run `direnv allow`
+- [ ] Put your keys in `~/.config/secrets/azure.env` and `tokens.env` (mode 600), install `examples/direnv-lib/*.sh` in `~/.config/direnv/lib/`, and add `use azure <SET>` and `use secrets tokens ...` to `~/projects/.envrc`; run `direnv allow`
 - [ ] Install opencode; copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/` and change the resource URLs
 - [ ] Install herdr; run `herdr integration install opencode`
 - [ ] Put skills in `~/.agents/skills/` (start with `beads`, `land-the-plane`, `marimo-notebook`)

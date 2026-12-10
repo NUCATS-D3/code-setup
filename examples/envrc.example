@@ -8,7 +8,8 @@
 # Needs examples/direnv-lib/azure.sh installed in ~/.config/direnv/lib/.
 use azure IIL
 
-export HF_TOKEN="<token>"
+# Other tokens come from ~/.config/secrets/tokens.env; list only what this project needs.
+use secrets tokens HF_TOKEN
 
 # MLflow: use the local demo server, or your team's tracking server URL
 export MLFLOW_TRACKING_URI="http://127.0.0.1:5000"

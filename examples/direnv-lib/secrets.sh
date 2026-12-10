@@ -1,0 +1,38 @@
+# Install as ~/.config/direnv/lib/secrets.sh; direnv loads it before every .envrc.
+#
+# use secrets <file> NAME...
+#   Read ~/.config/secrets/<file>.env (or $SECRETS_DIR/<file>.env) and export
+#   only the listed variables. Other values in the file never reach the
+#   environment, and no secret is written into a project's .envrc.
+#   Example: use secrets tokens HF_TOKEN KAGGLE_API_TOKEN
+use_secrets() {
+  local file=${1:?usage: use secrets <file> NAME...}
+  shift
+  if (($# == 0)); then
+    log_error "use secrets: name at least one variable to export from $file"
+    return 1
+  fi
+  local path=${SECRETS_DIR:-$HOME/.config/secrets}/$file.env
+  if [[ ! -r $path ]]; then
+    log_error "use secrets: cannot read $path"
+    return 1
+  fi
+  watch_file "$path"
+  local exports
+  exports=$(
+    # shellcheck disable=SC1090
+    . "$path"
+    for name in "$@"; do
+      if [[ ! $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        echo "log_error 'use secrets: not a variable name: ${name//\'/}'"
+        continue
+      fi
+      if [[ -z ${!name:-} ]]; then
+        echo "log_error 'use secrets: $name is not set in $path'"
+        continue
+      fi
+      printf 'export %s=%q\n' "$name" "${!name}"
+    done
+  )
+  eval "$exports"
+}
