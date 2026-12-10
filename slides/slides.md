@@ -45,6 +45,7 @@ custom_css: slides.css
 | marimo | Reactive notebooks stored as plain `.py` files | 5 min |
 | MLflow | Traceable experiment runs and comparisons | 10 min |
 | Verification | Checking agent work before you trust it | 10 min |
+| Template | A new project with all of it, plus a PHI check | 10 min |
 
 ---
 
@@ -621,6 +622,108 @@ content: Iterate on dev only. Fix the prompt or extractor, never the scorer or t
 - **Locked dependencies** and **CI** that runs the same Verify commands
 - **Fresh subagent or a different model** reviews the diff against the acceptance criteria
 - **Read the tests yourself**: check what they assert, not only that they pass
+
+---
+
+<!-- layout: section-break -->
+<!-- chapter: Template -->
+<!-- eyebrow: Part 8 -->
+
+## A new project with everything in place
+
+---
+
+<!-- rows: 22/78 -->
+
+## Create a project
+
+```sh
+uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
+```
+
+===
+
+<!-- row-columns: 50/50 -->
+
+<div class="text-sm">
+
+| It asks | It sets |
+|---|---|
+| Azure key set | `use azure AIDA`, OpenCode model |
+| Other tokens | `use secrets tokens HF_TOKEN` |
+| MLflow experiment | `MLFLOW_EXPERIMENT_NAME` |
+| marimo notebook? | `notebooks/explore.py` |
+
+</div>
+
+|||
+
+<div class="text-sm">
+
+**Then it runs** (`--trust`):
+
+1. `git init`, `uv lock`, the PHI check
+2. a first commit
+3. `bd init` (its own commit)
+4. `direnv allow`
+
+Later: `uvx copier update --trust` brings template improvements in.
+
+</div>
+
+<!-- notes: Demo: create cohort-notes with the AIDA key set; show the questions and the setup output; uv run pytest -q; open opencode and show the AIDA model; bd create a first issue. -->
+
+---
+
+## Publish, and teammates join
+
+<!-- columns: 50/50 -->
+
+**You**
+
+```sh
+gh repo create NUCATS-D3/cohort-notes \
+  --private --source . --push
+bd dolt push --yes   # first time
+git push
+```
+
+|||
+
+**Each teammate**
+
+```sh
+gh repo clone NUCATS-D3/cohort-notes
+cp .envrc.example .envrc
+direnv allow
+sh scripts/install-hooks.sh
+bd bootstrap
+uv sync && uv run pytest -q
+```
+
+---
+
+## The PHI check on every commit
+
+```text
+Possible PHI, secrets, or data files (matched text not shown):
+  data/cohort.csv: data-file (.csv files may hold patient data or credentials)
+  notes.md:3: date-of-birth
+
+Commit blocked. Remove the data, or if it is synthetic, add the path to
+.sensitive-allow or mark the line 'sensitive-scan: allow'.
+```
+
+<div class="text-sm">
+
+- Finds SSNs, MRNs, dates of birth, phone numbers, patient emails, API keys, and data files (`.csv`, `.parquet`, databases, DICOM)
+- Shows **file, line, and rule, never the value**, so PHI doesn't reach terminal or agent logs
+- **Never `--no-verify`**: CI repeats the check on every file
+- A guardrail, not de-identification: it cannot recognise names or free text
+
+</div>
+
+<!-- notes: Demo: stage a synthetic CSV and a note with a DOB line, commit, and show the block. Then add the fixture path to .sensitive-allow to show the synthetic-data route. -->
 
 ---
 
