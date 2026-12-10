@@ -741,6 +741,25 @@ keep this honest: dev split only, no loosening the scorer, and never lower the g
 ### 4. Guardrails that do not depend on the agent following rules
 
 - **Project plugins or hooks** that block dangerous tool calls (lapidary's path guard).
+- **Permission rules for secrets.** OpenCode asks before reading `*.env` files by
+  default, but not `.envrc`. Add deny rules to `~/.config/opencode/opencode.json`:
+
+  ```jsonc
+  "permissions": [
+    { "action": "read",  "resource": "*.envrc",        "effect": "deny" },
+    { "action": "read",  "resource": "*envrc.example", "effect": "allow" },
+    { "action": "shell", "resource": "cat *.envrc*",   "effect": "deny" },
+    { "action": "shell", "resource": "printenv *",     "effect": "deny" },
+    { "action": "shell", "resource": "env",            "effect": "deny" },
+    { "action": "shell", "resource": "security find-generic-password *", "effect": "deny" }
+  ]
+  ```
+
+  The read rule is reliable. Shell rules only catch the commands they name, so
+  also keep keys in the Keychain (section 1), not in `.envrc` itself, and tell
+  agents in `AGENTS.md` to check secrets by name only. The agent's shell still
+  inherits your environment, so for real isolation give agents a separate,
+  low-permission key.
 - **Locked dependencies** (`uv sync --locked`) so "works on my machine" also means
   it works in CI.
 - **CI** runs the same verification commands on every push.
