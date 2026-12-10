@@ -40,9 +40,17 @@ opencode ──► reads ~/.config/opencode/AGENTS.md, skills in ~/.agents/skill
 Prerequisites (macOS with Homebrew; Linux works the same way through its package manager):
 
 ```sh
-brew install direnv uv beads   # beads installs the `bd` command
+brew install direnv uv beads gh node   # beads installs `bd`; node provides `npx` for skills
 curl -fsSL https://opencode.ai/v2/install | bash   # OpenCode 2; the /install script without v2 installs OpenCode 1
-# herdr: follow the install instructions at https://herdr.dev
+curl -fsSL https://herdr.dev/install.sh | sh       # herdr, into ~/.local/bin
+```
+
+This repo is private to the NUCATS-D3 GitHub organization. Ask for access,
+then sign in once and clone it:
+
+```sh
+gh auth login
+gh repo clone NUCATS-D3/code-setup ~/projects/code-setup
 ```
 
 ---
@@ -909,12 +917,11 @@ files follow-up work and leaves a handoff that the next session can start from w
 
 ## Getting started checklist
 
-- [ ] `brew install direnv uv beads`; add the direnv hook to `~/.zshrc`
+- [ ] Install the prerequisites (top of this README), get access to the repo, `gh auth login`, and clone it; add the direnv hook to `~/.zshrc`
 - [ ] Put your Azure keys in `~/.config/secrets/azure/<SET>/` (one file per value) and other tokens in `~/.config/secrets/tokens.env` (all mode 600), install `examples/direnv-lib/*.sh` in `~/.config/direnv/lib/`, and add `use azure <SET>` and `use secrets tokens ...` to `~/projects/.envrc`; run `direnv allow`
-- [ ] Point OpenCode's providers at the key files with `{file:...}` (section 3), and add the secrets deny rules (section 7)
-- [ ] Install opencode; copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/` and change the resource URLs
-- [ ] Install herdr; run `herdr integration install opencode`
-- [ ] Put skills in `~/.agents/skills/` (start with `beads`, `land-the-plane`, `marimo-notebook`)
-- [ ] In a project: `bd init`, `bd dolt push`, and add a **Verify** section to the generated `AGENTS.md`
+- [ ] Install opencode (prerequisites); copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/`, change the resource URLs and model names to your deployments, and add the secrets deny rules (section 7). Its providers already read the key files with `{file:...}` (section 3)
+- [ ] Install herdr (prerequisites); run `herdr integration install opencode`
+- [ ] Install skills into `~/.agents/skills/`: copy this repo's `.agents/skills/beads` and `.agents/skills/land-the-plane`, and run `npx skills add marimo-team/skills --skill marimo-notebook -g`
+- [ ] In a project with a GitHub remote: `bd init`, `bd dolt push`, and add a **Verify** section to the generated `AGENTS.md`. Without a remote, `bd dolt push` only prints "No remote is configured — skipping"
 - [ ] Start the local MLflow server (section 6), set the tracking URI, and run `examples/mlflow_tracking.py`
 - [ ] Try one issue from start to finish: `bd ready`, agent implements, show the test output, "land the plane"

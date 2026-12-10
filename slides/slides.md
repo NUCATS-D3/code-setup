@@ -630,12 +630,12 @@ content: Iterate on dev only. Fix the prompt or extractor, never the scorer or t
 
 ## Getting started
 
-1. `brew install direnv uv beads`, then add the direnv hook
-2. `~/projects/.envrc` with your keys, then `direnv allow`
-3. Install opencode and copy `examples/opencode.json`
+1. `brew install direnv uv beads gh node`; `gh auth login`; clone the repo
+2. Keys in `~/.config/secrets/`, helpers in `~/.config/direnv/lib/`, `use azure` in `.envrc`
+3. Install opencode 2 and copy `examples/opencode.json`
 4. Install herdr, then `herdr integration install opencode`
-5. Skills in `~/.agents/skills/`: `beads`, `land-the-plane`, `marimo-notebook`
-6. In a project: `bd init`, `bd dolt push`, and a **Verify** section in `AGENTS.md`
+5. Skills: copy `beads` + `land-the-plane`; `npx skills add marimo-team/skills`
+6. In a project with a remote: `bd init`, `bd dolt push`, **Verify** in `AGENTS.md`
 7. Start MLflow and run `examples/mlflow_tracking.py`
 8. Take one issue from `bd ready` to "land the plane"
 
