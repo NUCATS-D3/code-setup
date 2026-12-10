@@ -305,6 +305,18 @@ setup from your laptop through the app's connection:
 hc exec --on <machine> 'bash -lc "opencode --version; direnv version"'
 ```
 
+OpenCode runs a background service on each machine, and that service keeps the
+environment it started with. After you install or rotate keys on the server,
+restart it from a project folder, then check a model:
+
+```sh
+hc exec --on <machine> 'bash -lc "cd ~/<project> && direnv exec . opencode service restart"'
+hc exec --on <machine> 'bash -lc "cd ~/<project> && direnv exec . opencode run \"Reply with exactly: OK\""'
+```
+
+Without the restart, the server's agents keep using the old keys, and Azure
+answers "Access denied due to invalid subscription key".
+
 **Demo:** in the Herdr app, open a workspace on the server machine, start
 `opencode` in a project there, and show its status in the sidebar next to your
 local agents. Close the app and reopen it: the remote agent is still running.
