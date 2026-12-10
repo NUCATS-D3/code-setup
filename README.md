@@ -434,7 +434,9 @@ For agents: `bd prime` prints compact workflow context at the start of a session
   pushes, and runs `bd sync`, so the next session (or a teammate) can start from `bd ready`.
 - Human decisions stay as open issues. Agents must not mark them resolved.
 
-**Demo:** `bd ready` in copal; `bd show` an epic; `bd graph` for dependencies.
+**Demo:** use [`examples/beads-demo`](examples/beads-demo). `setup.sh` builds a
+throwaway repo with a small dependency chain, so you can claim, close, and add
+issues live without touching a real project's tracker.
 
 ---
 
