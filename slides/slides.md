@@ -101,19 +101,32 @@ content: Required for every new or changed `.envrc`.
 
 ---
 
-## A `.envrc`
+## Keys in one file, `.envrc` names a set
+
+<!-- columns: 50/50 -->
+
+**`~/.config/secrets/azure.env`** (mode 600)
 
 ```sh
-source_up        # optional: load the parent directory's .envrc first
-
-export AZURE_OPENAI_ENDPOINT="https://<res>.services.ai.azure.com/openai/v1"
-export AZURE_OPENAI_API_KEY="..."
-
-export AZURE_ANTHROPIC_ENDPOINT="https://<res>.services.ai.azure.com/anthropic/v1"
-export AZURE_ANTHROPIC_API_KEY=${AZURE_OPENAI_API_KEY}
+export AZURE_OPENAI_ENDPOINT_IIL="https://..."
+export AZURE_OPENAI_API_KEY_IIL="..."
+export AZURE_OPENAI_API_KEY_AIDA="..."
+# ...
 ```
 
-direnv loads only the **nearest** `.envrc`. Use `source_up` to inherit from the parent.
+|||
+
+**A project's `.envrc`**
+
+```sh
+# exports AZURE_OPENAI_API_KEY etc.,
+# from the _IIL set only
+use azure IIL
+```
+
+`use azure` is a short helper in `~/.config/direnv/lib/`.
+
+direnv loads only the **nearest** `.envrc`; `source_up` inherits from the parent.
 
 ---
 
@@ -121,11 +134,9 @@ direnv loads only the **nearest** `.envrc`. Use `source_up` to inherit from the 
 
 ## Rules
 
-- **Never commit `.envrc`.** Ignore it in git and commit an `.envrc.example`
-- Better: read keys from macOS Keychain
-
-  `export KEY=$(security find-generic-password -s azure-openai -w)`
-
+- **No keys in `.envrc`.** It names a key set; keys live in the secrets file
+- **One place to rotate**: edit the secrets file, and every project picks it up
+- Still ignore `.envrc` in git; commit an `.envrc.example`
 - Agents can read files, so give them keys you can revoke easily
 
 <!-- notes: Demo: examples/direnv-demo (fake keys only; script in its README). cd into the parent, team-default, project-a, project-b and run ../show-env.sh in each; point out names-only output, source_up inheritance in project-a, and HF_TOKEN unset in project-b. -->

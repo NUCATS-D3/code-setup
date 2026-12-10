@@ -68,20 +68,47 @@ the agent's configuration.
    fi
    ```
 
-2. Create a `.envrc` in a project. See [`examples/envrc.example`](examples/envrc.example):
+2. Keep the keys in **one file outside every project**, readable only by you.
+   See [`examples/azure.env.example`](examples/azure.env.example). Each Azure
+   resource gets a suffix, so one file can hold several:
 
    ```sh
-   export AZURE_OPENAI_ENDPOINT="https://<resource>.services.ai.azure.com/openai/v1"
-   export AZURE_OPENAI_BASE_URL=${AZURE_OPENAI_ENDPOINT}
-   export AZURE_OPENAI_API_KEY="..."
-
-   export AZURE_ANTHROPIC_ENDPOINT="https://<resource>.services.ai.azure.com/anthropic/v1"
-   export AZURE_ANTHROPIC_API_KEY=${AZURE_OPENAI_API_KEY}
-
-   export HF_TOKEN="..."
+   mkdir -p ~/.config/secrets && chmod 700 ~/.config/secrets
+   # write ~/.config/secrets/azure.env, then:
+   chmod 600 ~/.config/secrets/azure.env
    ```
 
-3. Approve it. direnv will not load a new or changed `.envrc` until you do:
+   ```sh
+   # ~/.config/secrets/azure.env
+   export AZURE_OPENAI_ENDPOINT_IIL="https://<resource>.services.ai.azure.com/openai/v1"
+   export AZURE_OPENAI_API_KEY_IIL="..."
+   # ...the same names with _AIDA for a second resource
+   ```
+
+3. Install the `use azure` helper. direnv loads every file in
+   `~/.config/direnv/lib/` before each `.envrc`:
+
+   ```sh
+   mkdir -p ~/.config/direnv/lib
+   cp examples/direnv-lib/azure.sh ~/.config/direnv/lib/
+   ```
+
+   `use azure IIL` reads the secrets file in a subshell and exports the standard
+   names that the tools expect (`AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`,
+   and so on) from the `_IIL` set only. The other set's keys never reach that
+   project's environment. direnv also watches the secrets file, so a rotated key
+   is picked up on the next prompt.
+
+4. In each project, the `.envrc` then names a key set instead of holding keys.
+   See [`examples/envrc.example`](examples/envrc.example):
+
+   ```sh
+   # ~/projects/feinberg/copal/.envrc
+   use azure AIDA
+   export MLFLOW_EXPERIMENT_NAME="copal"
+   ```
+
+5. Approve it. direnv will not load a new or changed `.envrc` until you do:
 
    ```sh
    direnv allow
@@ -89,29 +116,35 @@ the agent's configuration.
 
 ### Layout I use
 
-- `~/projects/.envrc` holds the default keys for everything under `~/projects`.
-- A project that needs a different Azure resource (for example
-  `~/projects/feinberg/copal`) has its own `.envrc`.
+- `~/.config/secrets/azure.env` holds every Azure key. It is the only file to
+  edit when a key is rotated.
+- `~/projects/.envrc` says `use azure IIL`, the default for everything under `~/projects`.
+- A project on a different resource (for example `~/projects/feinberg/copal`)
+  has its own `.envrc` with `use azure AIDA`.
 
 direnv loads only the **nearest** `.envrc`, so a project-level file replaces the
 parent instead of adding to it. To inherit the parent's variables and change
 only a few, start the child file with `source_up`:
 
 ```sh
-# ~/projects/feinberg/copal/.envrc
-source_up                                  # load ~/projects/.envrc first
-export AZURE_OPENAI_ENDPOINT="https://<other-resource>.openai.azure.com/openai/v1"
-export AZURE_OPENAI_API_KEY="..."
+# a project that keeps the parent's settings but uses the other resource
+source_up
+use azure AIDA
 ```
 
 ### Rules
 
-- **Never commit `.envrc`.** Add it to `.gitignore` and commit an
-  `.envrc.example` with placeholder values instead.
-- Prefer reading keys from somewhere other than the file itself. On macOS you can use
-  Keychain: `export AZURE_OPENAI_API_KEY=$(security find-generic-password -s azure-openai -w)`.
-- Agents can read files. A plain-text key in `.envrc` is visible to any agent
-  working in that tree, so give agents keys you could revoke without much trouble.
+- **Never put a key in a project's `.envrc`.** Keys go in the secrets file
+  (mode 600, outside any repository); `.envrc` only says which set to use. Still
+  add `.envrc` to `.gitignore`.
+- **One place to rotate.** When a key leaks or expires, change it in the secrets
+  file. Copies in old `.envrc` files, chat logs, or servers are what make rotation
+  hard.
+- Agents can read files and environment variables. Give them keys you could
+  revoke without much trouble, and tell them in `AGENTS.md` never to print
+  secret values.
+- On macOS you can keep the secrets file's contents in Keychain instead:
+  `export AZURE_OPENAI_API_KEY_IIL=$(security find-generic-password -s azure-iil -w)`.
 
 **Demo:** use [`examples/direnv-demo`](examples/direnv-demo), which holds only fake
 values, so no real key appears on screen. Its folders show a parent `.envrc`, a
@@ -254,9 +287,19 @@ ssh <server> mkdir -p .config/opencode
 scp ~/.config/opencode/opencode.json <server>:.config/opencode/
 ```
 
-Finally, on the server, create a `.envrc` with the keys (section 1) in the folder
-above your projects, and run `direnv allow`. Check the setup from your laptop
-through the app's connection:
+Finally, give the server the keys the same way as your laptop (section 1): the
+secrets file, owner-only, and the `use azure` helper. Then each project's
+`.envrc` there only names a set (`use azure IIL`), followed by `direnv allow`.
+
+```sh
+ssh <server> 'mkdir -p ~/.config/direnv/lib && mkdir -m 700 -p ~/.config/secrets'
+scp -p ~/.config/secrets/azure.env <server>:.config/secrets/   # keeps mode 600
+scp ~/.config/direnv/lib/azure.sh <server>:.config/direnv/lib/
+```
+
+Copy only the key sets that the server's projects need. A shared server's admins
+can read your files, so prefer separate, low-permission keys there. Check the
+setup from your laptop through the app's connection:
 
 ```sh
 hc exec --on <machine> 'bash -lc "opencode --version; direnv version"'
@@ -313,15 +356,16 @@ Start OpenCode from a directory where direnv loads the intended Azure key.
 
 ### Rotate the Azure key
 
-1. Regenerate the inactive key in Azure and update `AZURE_OPENAI_API_KEY` in
-   the project's `.envrc`. In this project, Codex uses that variable and
-   `AZURE_ANTHROPIC_API_KEY` references it. Keep the old key active while
+1. Regenerate the inactive key in Azure and update that set's keys (for
+   example `AZURE_OPENAI_API_KEY_IIL` and `AZURE_ANTHROPIC_API_KEY_IIL`) in
+   `~/.config/secrets/azure.env` (section 1). Every project that uses the set
+   picks up the change; no `.envrc` needs editing. Keep the old key active while
    you verify the switch.
-2. From the project directory, approve the edited file and check OpenCode's
-   credential sources.
+2. From a project that uses the set, reload the environment and check
+   OpenCode's credential sources.
 
    ```sh
-   direnv allow
+   direnv reload
    direnv exec . opencode auth list
    ```
 
@@ -790,8 +834,9 @@ keep this honest: dev split only, no loosening the scorer, and never lower the g
   ]
   ```
 
-  The read rule is reliable. Shell rules only catch the commands they name, so
-  also keep keys in the Keychain (section 1), not in `.envrc` itself, and tell
+  The read rule is reliable, and OpenCode's default rule for `*.env` files
+  covers `~/.config/secrets/azure.env`. Shell rules only catch the commands they
+  name, so also keep keys in the secrets file (section 1), not in `.envrc` itself, and tell
   agents in `AGENTS.md` to check secrets by name only. The agent's shell still
   inherits your environment, so for real isolation give agents a separate,
   low-permission key.
@@ -818,7 +863,7 @@ files follow-up work and leaves a handoff that the next session can start from w
 ## Getting started checklist
 
 - [ ] `brew install direnv uv beads`; add the direnv hook to `~/.zshrc`
-- [ ] Create `~/projects/.envrc` with your keys and run `direnv allow`; add `.envrc` to `.gitignore`
+- [ ] Put your keys in `~/.config/secrets/azure.env` (mode 600), install `examples/direnv-lib/azure.sh` in `~/.config/direnv/lib/`, and add `use azure <SET>` to `~/projects/.envrc`; run `direnv allow`
 - [ ] Install opencode; copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/` and change the resource URLs
 - [ ] Install herdr; run `herdr integration install opencode`
 - [ ] Put skills in `~/.agents/skills/` (start with `beads`, `land-the-plane`, `marimo-notebook`)
