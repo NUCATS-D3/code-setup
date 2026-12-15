@@ -12,16 +12,24 @@ _UNITS = {
     "µg": "mcg",
     "ug": "mcg",
     "g": "g",
+    "gram": "g",
+    "grams": "g",
     "ml": "mL",
     "unit": "units",
     "units": "units",
     "u": "units",
+    "iu": "units",
     "puff": "puffs",
     "puffs": "puffs",
 }
 
+_AMOUNT = r"(?:\d[\d,]*(?:\.\d+)?|\.\d+)"
+# Ranges ("1-2 puffs") and concentrations ("5 mg/mL") are kept whole; "to" is not
+# a range separator, so "increased from 50 to 100 mg" still finds "100 mg".
 DOSE_PATTERN = re.compile(
-    r"(?P<amount>\d[\d,]*(?:\.\d+)?)\s*(?P<unit>mcg|µg|ug|mg|ml|units?|u|puffs?|g)\b",
+    rf"(?P<amount>{_AMOUNT})(?:\s*[-–]\s*(?P<upper>{_AMOUNT}))?"
+    r"\s*(?P<unit>mcg|µg|ug|mg|ml|iu|units?|u|puffs?|grams?|g)"
+    r"(?:\s*/\s*(?P<per>ml))?\b",
     re.IGNORECASE,
 )
 
@@ -59,10 +67,22 @@ def normalize_dose(dose: str | None) -> str | None:
     match = DOSE_PATTERN.search(dose)
     if not match:
         return _clean(dose) or None
-    amount = match["amount"].replace(",", "")
+    amount = _amount(match["amount"])
+    if match["upper"]:
+        amount += f"-{_amount(match['upper'])}"
+    unit = _UNITS[match["unit"].lower()]
+    if match["per"]:
+        unit += f"/{_UNITS[match['per'].lower()]}"
+    return f"{amount} {unit}"
+
+
+def _amount(text: str) -> str:
+    amount = text.replace(",", "")
+    if amount.startswith("."):
+        amount = "0" + amount
     if "." in amount:
         amount = amount.rstrip("0").rstrip(".")
-    return f"{amount} {_UNITS[match['unit'].lower()]}"
+    return amount
 
 
 def find_frequency(text: str) -> str | None:

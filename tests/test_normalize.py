@@ -20,6 +20,13 @@ from code_setup.medeval.normalize import (
         ("75 µg", "75 mcg"),
         ("2 puffs", "2 puffs"),
         ("1 g", "1 g"),
+        # Normalizing must not drop information that changes the dose.
+        (".5 mg", "0.5 mg"),
+        ("1-2 puffs", "1-2 puffs"),
+        ("0.5 – 1.0 mg", "0.5-1 mg"),
+        ("5 mg/mL", "5 mg/mL"),
+        ("10 IU", "10 units"),
+        ("2 grams", "2 g"),
         ("one tablet", "one tablet"),
         (None, None),
     ],
