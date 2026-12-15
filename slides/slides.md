@@ -694,6 +694,7 @@ git push
 
 ```sh
 gh repo clone NUCATS-D3/cohort-notes
+cd cohort-notes
 cp .envrc.example .envrc
 direnv allow
 sh scripts/install-hooks.sh
@@ -737,7 +738,7 @@ Commit blocked. Remove the data, or if it is synthetic, add the path to
 2. Keys in `~/.config/secrets/`, helpers in `~/.config/direnv/lib/`, `use azure` in `.envrc`
 3. Install opencode 2 and copy `examples/opencode.json`
 4. Install herdr, then `herdr integration install opencode`
-5. Skills: copy `beads` + `land-the-plane`; `npx skills add marimo-team/skills`
+5. Skills: copy `beads` + `land-the-plane`; `npx skills add` `marimo-notebook` and `marimo-pair`
 6. New project: `uvx copier copy --trust gh:NUCATS-D3/agent-project-template x`
 7. Start MLflow and run `examples/mlflow_tracking.py`
 8. Take one issue from `bd ready` to "land the plane"

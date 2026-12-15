@@ -611,6 +611,11 @@ clinic, below the table."* The cell appears and runs in your tab; change the
 clinic picker and the chart follows. `--no-token` lets the agent find the
 server without a token.
 
+Use `--no-token` only on a machine where you are the only user. On a shared
+server, anyone logged in can reach `127.0.0.1`, and an open marimo server lets
+them run code as you. There, keep the token and reach the notebook through an
+SSH tunnel.
+
 Since marimo 0.26 the pairing tools ship with the CLI (`marimo pair list`,
 `marimo pair execute`); the skill's `execute-code.sh` still works but prints a
 deprecation warning. The agent's edits are saved into the `.py` file, so run
@@ -658,6 +663,8 @@ settings supplied by its administrator. A server using MLflow basic auth reads
 `MLFLOW_TRACKING_USERNAME` and `MLFLOW_TRACKING_PASSWORD` from the environment;
 load them from your secret store, as you do with model-provider keys. The local
 demo server above listens on loopback and does not configure authentication.
+That is fine on your laptop, but on a shared server every logged-in user can
+read and change its runs. Use the team server there instead.
 
 If the agent runs on a remote machine, `127.0.0.1` refers to **that machine**.
 Run the tracking server there too, or use a team URI reachable from the server.
@@ -1091,7 +1098,7 @@ contents. Finish with `bd create` for a first issue.
 - [ ] Put your Azure keys in `~/.config/secrets/azure/<SET>/` (one file per value) and other tokens in `~/.config/secrets/tokens.env` (all mode 600), install `examples/direnv-lib/*.sh` in `~/.config/direnv/lib/`, and add `use azure <SET>` and `use secrets tokens ...` to `~/projects/.envrc`; run `direnv allow`
 - [ ] Install opencode (prerequisites); copy [`examples/opencode.json`](examples/opencode.json) to `~/.config/opencode/`, change the resource URLs and model names to your deployments, and add the secrets deny rules (section 7). Its providers already read the key files with `{file:...}` (section 3)
 - [ ] Install herdr (prerequisites); run `herdr integration install opencode`
-- [ ] Install skills into `~/.agents/skills/`: copy this repo's `.agents/skills/beads` and `.agents/skills/land-the-plane`, and run `npx skills add marimo-team/skills --skill marimo-notebook -g`
+- [ ] Install skills into `~/.agents/skills/`: copy this repo's `.agents/skills/beads` and `.agents/skills/land-the-plane`, and run `npx skills add marimo-team/skills --skill marimo-notebook -g` and `npx skills add marimo-team/marimo-pair --skill marimo-pair -g` (section 5's demo needs `marimo-pair`)
 - [ ] Create a project from the template (section 8): `uvx copier copy --trust gh:NUCATS-D3/agent-project-template <name>`, then publish it with `gh repo create`, `bd dolt push --yes`, and `git push`. For an existing project, run `bd init` and add a **Verify** section to its `AGENTS.md` instead
 - [ ] Start the local MLflow server (section 6), set the tracking URI, and run `examples/mlflow_tracking.py`
 - [ ] Try one issue from start to finish: `bd ready`, agent implements, show the test output, "land the plane"
