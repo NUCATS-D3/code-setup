@@ -4,6 +4,7 @@ A prediction matches a gold medication when their normalized names are equal.
 A match is *strict* when the normalized dose and frequency are equal as well.
 """
 
+import math
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -92,8 +93,8 @@ def score_example(
     return score
 
 
-def _ratio(numerator: int, denominator: int) -> float:
-    return numerator / denominator if denominator else 1.0
+def _ratio(numerator: int, denominator: int, empty: float = 1.0) -> float:
+    return numerator / denominator if denominator else empty
 
 
 def _f1(precision: float, recall: float) -> float:
@@ -110,8 +111,9 @@ def aggregate(scores: list[ExampleScore]) -> dict[str, float]:
         "name_recall": _ratio(names, gold),
         "strict_precision": _ratio(strict, predicted),
         "strict_recall": _ratio(strict, gold),
-        "dose_accuracy": _ratio(sum(s.dose_correct for s in scores), names),
-        "frequency_accuracy": _ratio(sum(s.frequency_correct for s in scores), names),
+        # Undefined (NaN) when no name matched: there is no dose or frequency to judge.
+        "dose_accuracy": _ratio(sum(s.dose_correct for s in scores), names, math.nan),
+        "frequency_accuracy": _ratio(sum(s.frequency_correct for s in scores), names, math.nan),
         "exact_match_rate": _ratio(sum(s.exact for s in scores), len(scores)),
     }
     metrics["name_f1"] = _f1(metrics["name_precision"], metrics["name_recall"])

@@ -22,6 +22,8 @@ HEADLINE = (
     "parse_errors",
     "api_errors",
 )
+# Differences that make two runs' metrics not directly comparable.
+COMPARABLE_PARAMS = ("dataset_sha256", "split", "n_examples")
 
 
 def _tracking_uri() -> str:
@@ -39,6 +41,13 @@ def _tracking_server_error(uri: str) -> str | None:
         return f"MLflow tracking server {uri} is not reachable ({exc}). Start it, or set MLFLOW_TRACKING_URI."
 
 
+def _positive_int(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
+
+
 def cmd_eval(args: argparse.Namespace) -> int:
     if args.split == "test" and not args.final:
         print("The test split is for the final evaluation; pass --final to use it.", file=sys.stderr)
@@ -53,7 +62,12 @@ def cmd_eval(args: argparse.Namespace) -> int:
         return 2
     mlflow.set_tracking_uri(_tracking_uri())
     result = run_eval(
-        examples, extractor, split=args.split, experiment=args.experiment, run_name=args.run_name
+        examples,
+        extractor,
+        split=args.split,
+        experiment=args.experiment,
+        run_name=args.run_name,
+        final=args.final,
     )
     print(f"run_id={result.run_id}")
     for key in HEADLINE:
@@ -71,15 +85,17 @@ def cmd_compare(args: argparse.Namespace) -> int:
     mlflow.set_tracking_uri(_tracking_uri())
     client = mlflow.MlflowClient()
     a, b = client.get_run(args.run_a), client.get_run(args.run_b)
-    if a.data.params.get("dataset_sha256") != b.data.params.get("dataset_sha256") or (
-        a.data.params.get("split") != b.data.params.get("split")
-    ):
-        print("warning: the runs used different datasets or splits", file=sys.stderr)
+    for param in COMPARABLE_PARAMS:
+        pa, pb = a.data.params.get(param), b.data.params.get(param)
+        if pa != pb:
+            print(f"warning: the runs differ in {param}: {pa} vs {pb}", file=sys.stderr)
     print(f"{'metric':24} {'A':>8} {'B':>8} {'B-A':>8}")
     for key in HEADLINE:
         va, vb = a.data.metrics.get(key, float("nan")), b.data.metrics.get(key, float("nan"))
         print(f"{key:24} {va:8.3f} {vb:8.3f} {vb - va:+8.3f}")
     rows_a, rows_b = load_predictions(args.run_a), load_predictions(args.run_b)
+    if only := sorted(rows_a.keys() ^ rows_b.keys()):
+        print(f"warning: {len(only)} examples are only in one run: {', '.join(only)}", file=sys.stderr)
     changed = [i for i in rows_a if i in rows_b and rows_a[i]["exact"] != rows_b[i]["exact"]]
     if changed:
         print("\nexamples that changed:")
@@ -99,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     p_eval.add_argument("--prompt", choices=sorted(PROMPTS), default=DEFAULT_PROMPT)
     p_eval.add_argument("--split", choices=["dev", "test"], default="dev")
     p_eval.add_argument("--final", action="store_true", help="allow the test split")
-    p_eval.add_argument("--limit", type=int)
+    p_eval.add_argument("--limit", type=_positive_int, help="evaluate only the first N examples")
     p_eval.add_argument("--experiment", default=DEFAULT_EXPERIMENT)
     p_eval.add_argument("--run-name")
     p_eval.set_defaults(func=cmd_eval)

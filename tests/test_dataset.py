@@ -22,6 +22,7 @@ def test_gold_labels_are_already_canonical():
             assert normalize_frequency(med.frequency) == med.frequency, example.id
 
 
-def test_dataset_hash_is_stable():
-    assert dataset_sha256() == dataset_sha256()
-    assert len(dataset_sha256()) == 64
+def test_dataset_hash_is_pinned():
+    # Runs are comparable only on the same data. If you change the JSONL on purpose,
+    # bump DATASET_VERSION and update this hash in the same commit.
+    assert dataset_sha256() == "4b846a7f78e8f8c2c8921ea77fdffc8731005cc6383ae3e22f23eb013e50aa33"

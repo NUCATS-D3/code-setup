@@ -62,6 +62,12 @@ def test_llm_extractor_sends_prompt_and_note():
     assert messages[1] == {"role": "user", "content": "aspirin daily"}
 
 
+def test_parse_rejects_structured_dose_but_accepts_numbers():
+    assert parse_response('[{"name": "aspirin", "dose": 81}]') == [M("aspirin", "81")]
+    with pytest.raises(ParseError, match="dose"):
+        parse_response('[{"name": "aspirin", "dose": {"amount": 81, "unit": "mg"}}]')
+
+
 def test_llm_extractor_records_a_per_note_api_error_instead_of_raising(api_error):
     def complete(messages):
         raise api_error(openai.BadRequestError)  # e.g. Azure's content filter

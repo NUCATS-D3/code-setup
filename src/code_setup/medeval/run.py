@@ -40,17 +40,26 @@ def run_eval(
     split: str,
     experiment: str = DEFAULT_EXPERIMENT,
     run_name: str | None = None,
+    final: bool = False,
 ) -> EvalResult:
     """Score ``extractor`` on ``examples`` and log everything to one MLflow run.
 
     The tracking server comes from ``MLFLOW_TRACKING_URI`` (or a URI set with
-    ``mlflow.set_tracking_uri`` before calling).
+    ``mlflow.set_tracking_uri`` before calling). The test split is reserved for the
+    agreed final evaluation and needs ``final=True``.
     """
+    if split == "test" and not final:
+        raise ValueError("the test split is for the final evaluation; pass final=True")
+    if not examples:
+        raise ValueError("no examples to evaluate")
     # Fail on an unreachable tracking server before paying for any model calls.
     mlflow.set_experiment(experiment)
     rows, scores = [], []
+    tokens = {"prompt_tokens": 0, "completion_tokens": 0}
     for example in examples:
         extraction = extractor.extract(example.text)
+        for key in tokens:
+            tokens[key] += extraction.usage.get(key, 0)
         score = score_example(
             list(example.medications), extraction.medications, extraction.error, extraction.error_type
         )
@@ -73,7 +82,8 @@ def run_eval(
         metrics[f"{error_type}s"] = float(
             sum(1 for r in rows if any(e["type"] == error_type for e in r["errors"]))
         )
-    metrics["mean_latency_s"] = sum(r["latency_s"] for r in rows) / len(rows) if rows else 0.0
+    metrics["mean_latency_s"] = sum(r["latency_s"] for r in rows) / len(rows)
+    metrics.update({key: float(count) for key, count in tokens.items()})
 
     with mlflow.start_run(run_name=run_name) as run:
         mlflow.log_params(
@@ -85,7 +95,7 @@ def run_eval(
                 "n_examples": len(examples),
             }
         )
-        tags = {"dataset.synthetic": "true", **_git_tags()}
+        tags = {"dataset.synthetic": "true", "final": str(final).lower(), **_git_tags()}
         if issue := os.environ.get("BEADS_ISSUE_ID"):
             tags["beads.issue"] = issue
         mlflow.set_tags(tags)

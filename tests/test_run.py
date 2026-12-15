@@ -73,6 +73,44 @@ def test_tracking_server_is_checked_before_any_extraction(tracking_uri, monkeypa
     assert calls == []
 
 
+def test_run_eval_guards_the_test_split_and_tags_final_runs(tracking_uri):
+    with pytest.raises(ValueError, match="final"):
+        run_eval(load_examples("test"), BaselineExtractor(), split="test")
+    result = run_eval(load_examples("test")[:1], BaselineExtractor(), split="test", final=True)
+    assert mlflow.MlflowClient().get_run(result.run_id).data.tags["final"] == "true"
+
+
+def test_run_eval_refuses_an_empty_example_list(tracking_uri):
+    with pytest.raises(ValueError, match="no examples"):
+        run_eval([], BaselineExtractor(), split="dev")
+
+
+def test_token_usage_is_logged(tracking_uri):
+    usage = {"prompt_tokens": 100, "completion_tokens": 20}
+    extractor = LLMExtractor("fake-model", complete=lambda m: ('{"medications": []}', usage))
+    result = run_eval(load_examples("dev")[:3], extractor, split="dev")
+    assert (result.metrics["prompt_tokens"], result.metrics["completion_tokens"]) == (300.0, 60.0)
+
+
+@pytest.mark.parametrize("limit", ["0", "-1"])
+def test_cli_rejects_a_limit_below_one(limit, capsys):
+    with pytest.raises(SystemExit):
+        main(["eval", "--extractor", "baseline", "--limit", limit])
+    assert "--limit" in capsys.readouterr().err
+
+
+def test_compare_warns_when_runs_are_not_comparable(tracking_uri, capsys):
+    assert main(["eval", "--extractor", "baseline", "--limit", "3"]) == 0
+    run_a = capsys.readouterr().out.splitlines()[0].removeprefix("run_id=")
+    assert main(["eval", "--extractor", "baseline"]) == 0
+    run_b = capsys.readouterr().out.splitlines()[0].removeprefix("run_id=")
+
+    assert main(["compare", run_a, run_b]) == 0
+    err = capsys.readouterr().err
+    assert "n_examples" in err
+    assert "only in one run" in err
+
+
 def test_cli_stops_quickly_when_the_tracking_server_is_down(monkeypatch, capsys):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

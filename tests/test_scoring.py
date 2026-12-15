@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from code_setup.medeval.dataset import Medication as M
@@ -58,6 +60,13 @@ def test_parse_error_is_never_exact():
     assert not score.exact
     assert error_types(score) == ["parse_error"]
     assert aggregate([score])["exact_match_rate"] == 0.0
+
+
+def test_dose_and_frequency_accuracy_are_undefined_without_name_matches():
+    metrics = aggregate([score_example([M("metformin", "500 mg", "bid")], [])])
+    assert math.isnan(metrics["dose_accuracy"])
+    assert math.isnan(metrics["frequency_accuracy"])
+    assert metrics["strict_f1"] == 0.0
 
 
 def test_aggregate_metrics():

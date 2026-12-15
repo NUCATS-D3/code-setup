@@ -129,7 +129,12 @@ class ParseError(ValueError):
 
 
 def parse_response(raw: str) -> list[Medication]:
-    """Parse the model's JSON reply into medications."""
+    """Parse the model's JSON reply into medications.
+
+    One malformed item makes the whole reply a parse error, so the note is scored
+    as failed rather than partly right. Numbers are accepted for dose and frequency;
+    objects and lists are not.
+    """
     text = raw.strip()
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
     if fenced:
@@ -146,6 +151,9 @@ def parse_response(raw: str) -> list[Medication]:
         if not isinstance(item, dict) or not isinstance(item.get("name"), str):
             raise ParseError(f"medication without a name: {item!r}")
         dose, frequency = item.get("dose"), item.get("frequency")
+        for field_name, value in (("dose", dose), ("frequency", frequency)):
+            if isinstance(value, (dict, list)):
+                raise ParseError(f"{field_name} must be text or null: {item!r}")
         medications.append(
             Medication(
                 name=item["name"],
