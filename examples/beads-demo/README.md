@@ -15,8 +15,8 @@ demo-1    [epic] Clinic visits dashboard
 ## Setup (about 10 seconds)
 
 ```sh
-examples/beads-demo/setup.sh          # creates $TMPDIR/beads-demo; rerun to reset
-cd "${TMPDIR%/}/beads-demo"
+examples/beads-demo/setup.sh          # creates ${TMPDIR:-/tmp}/beads-demo; rerun to reset
+cd "${TMPDIR:-/tmp}/beads-demo"
 ```
 
 The script only deletes a folder it created itself (it leaves a marker file).
@@ -25,7 +25,7 @@ Pass a different folder as the first argument if you like.
 ## Script
 
 ```sh
-bd ready                              # 1.1 and 1.4 are ready; 1.2 and 1.3 are not
+bd ready                              # epic demo-1, 1.1 and 1.4 are ready; 1.2 and 1.3 are not
 bd show demo-1.2                      # acceptance criteria; DEPENDS ON 1.1, BLOCKS 1.3
 bd graph demo-1                       # layers: what can run now, what waits
 

@@ -116,7 +116,13 @@ the agent's configuration.
    names that scripts and SDKs expect (`AZURE_OPENAI_ENDPOINT`,
    `AZURE_OPENAI_API_KEY`, and so on) from that set only. The other set's keys
    never reach the project's environment. direnv also watches the key files, so
-   a rotated key is picked up on the next prompt.
+   a rotated key is picked up on the next prompt. Both helpers warn when a
+   secrets file is readable by other users.
+
+   Every exported key reaches every process the shell starts, including
+   OpenCode, which reads its own keys from the files anyway. If a project's
+   scripts need only some of them, list those files:
+   `use azure IIL openai-base-url openai-api-key`.
 
    Other tokens (Hugging Face, Kaggle, and so on) go in a second file,
    `~/.config/secrets/tokens.env` (see

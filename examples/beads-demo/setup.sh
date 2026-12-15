@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build a throwaway git repo with a small Beads dependency chain for the demo.
-# Usage: ./setup.sh [dir]   (default: $TMPDIR/beads-demo). Rerun to reset.
+# Usage: ./setup.sh [dir]   (default: ${TMPDIR:-/tmp}/beads-demo). Rerun to reset.
 set -eu
 
 tmp=${TMPDIR:-/tmp}

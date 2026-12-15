@@ -6,7 +6,10 @@
 
 import argparse
 import os
+import socket
 import subprocess
+import sys
+from urllib.parse import urlsplit
 
 import mlflow
 import mlflow.sklearn
@@ -17,14 +20,29 @@ from sklearn.metrics import accuracy_score, confusion_matrix
 from sklearn.model_selection import train_test_split
 
 
+def check_server(uri):
+    """Fail fast: MLflow retries an unreachable server for minutes."""
+    parts = urlsplit(uri)
+    if parts.scheme not in ("http", "https"):
+        return
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    try:
+        socket.create_connection((parts.hostname, port), timeout=3).close()
+    except OSError as error:
+        sys.exit(
+            f"No MLflow server at {parts.hostname}:{port} ({error}). "
+            "Start one (see README section 6) or set MLFLOW_TRACKING_URI."
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--n-estimators", type=int, default=100)
     args = parser.parse_args()
 
-    mlflow.set_tracking_uri(
-        os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
-    )
+    tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
+    check_server(tracking_uri)
+    mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(
         os.environ.get("MLFLOW_EXPERIMENT_NAME", "agent-coding-demo")
     )

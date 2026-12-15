@@ -18,6 +18,9 @@ use_secrets() {
     return 1
   fi
   watch_file "$path"
+  if [[ -n $(find "$path" -prune \( -perm -g=r -o -perm -o=r \)) ]]; then
+    log_error "use secrets: $path is readable by other users; run chmod 600 $path"
+  fi
   local exports
   exports=$(
     local names=()
