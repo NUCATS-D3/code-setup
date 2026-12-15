@@ -1,4 +1,8 @@
+import socket
+
 import mlflow
+import openai
+import pytest
 
 from code_setup.medeval.cli import main
 from code_setup.medeval.dataset import load_examples
@@ -40,6 +44,42 @@ def test_refusal_on_a_note_without_medications_is_not_exact(tracking_uri):
     assert not result.rows[0]["exact"]
     assert result.metrics["exact_match_rate"] == 0.0
     assert result.metrics["parse_errors"] == 1.0
+
+
+def test_api_error_on_one_note_is_logged_and_the_run_continues(tracking_uri, api_error):
+    examples = load_examples("dev")[:3]
+
+    def complete(messages):
+        if messages[1]["content"] == examples[1].text:
+            raise api_error(openai.APITimeoutError)
+        return '{"medications": []}', {}
+
+    result = run_eval(examples, LLMExtractor("fake-model", complete=complete), split="dev")
+    assert [e["type"] for e in result.rows[1]["errors"]][:1] == ["api_error"]
+    assert not result.rows[1]["exact"]
+    assert (result.metrics["api_errors"], result.metrics["parse_errors"]) == (1.0, 0.0)
+
+
+def test_tracking_server_is_checked_before_any_extraction(tracking_uri, monkeypatch):
+    calls = []
+
+    def unreachable(name):
+        raise ConnectionError("tracking server is down")
+
+    monkeypatch.setattr(mlflow, "set_experiment", unreachable)
+    extractor = LLMExtractor("fake-model", complete=lambda m: calls.append(m) or ("{}", {}))
+    with pytest.raises(ConnectionError):
+        run_eval(load_examples("dev"), extractor, split="dev")
+    assert calls == []
+
+
+def test_cli_stops_quickly_when_the_tracking_server_is_down(monkeypatch, capsys):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]  # closed again once the block exits
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"http://127.0.0.1:{port}")
+    assert main(["eval", "--extractor", "baseline"]) == 2
+    assert "not reachable" in capsys.readouterr().err
 
 
 def test_cli_eval_and_compare(tracking_uri, capsys):

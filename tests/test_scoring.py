@@ -39,7 +39,7 @@ def test_empty_gold_and_prediction_is_exact():
 
 def test_parse_error_is_never_exact():
     # A refusal on a note with no medications parses to [], which matches empty gold.
-    score = score_example([], [], parse_error="not JSON")
+    score = score_example([], [], error="not JSON")
     assert not score.exact
     assert error_types(score) == ["parse_error"]
     assert aggregate([score])["exact_match_rate"] == 0.0

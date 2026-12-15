@@ -1,5 +1,6 @@
 import json
 
+import openai
 import pytest
 
 from code_setup.medeval.dataset import Medication as M
@@ -59,6 +60,24 @@ def test_llm_extractor_sends_prompt_and_note():
     [messages] = calls
     assert messages[0]["role"] == "system"
     assert messages[1] == {"role": "user", "content": "aspirin daily"}
+
+
+def test_llm_extractor_records_a_per_note_api_error_instead_of_raising(api_error):
+    def complete(messages):
+        raise api_error(openai.BadRequestError)  # e.g. Azure's content filter
+
+    result = LLMExtractor("fake-model", complete=complete).extract("aspirin daily")
+    assert result.medications == []
+    assert result.error_type == "api_error"
+    assert result.error.startswith("BadRequestError")
+
+
+def test_llm_extractor_raises_on_errors_that_affect_every_note(api_error):
+    def complete(messages):
+        raise api_error(openai.AuthenticationError)
+
+    with pytest.raises(openai.AuthenticationError):
+        LLMExtractor("fake-model", complete=complete).extract("aspirin daily")
 
 
 def test_llm_extractor_records_parse_errors_instead_of_raising():

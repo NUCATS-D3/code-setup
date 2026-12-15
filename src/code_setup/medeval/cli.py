@@ -1,6 +1,7 @@
 import argparse
 import os
 import sys
+import urllib.request
 
 import mlflow
 
@@ -19,11 +20,23 @@ HEADLINE = (
     "errors_wrong_dose",
     "errors_wrong_frequency",
     "parse_errors",
+    "api_errors",
 )
 
 
 def _tracking_uri() -> str:
     return os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
+
+
+def _tracking_server_error(uri: str) -> str | None:
+    """Say why an HTTP tracking server is unusable, without MLflow's minutes of retries."""
+    if not uri.startswith(("http://", "https://")):
+        return None
+    try:
+        with urllib.request.urlopen(f"{uri.rstrip('/')}/health", timeout=5):
+            return None
+    except (OSError, ValueError) as exc:
+        return f"MLflow tracking server {uri} is not reachable ({exc}). Start it, or set MLFLOW_TRACKING_URI."
 
 
 def cmd_eval(args: argparse.Namespace) -> int:
@@ -35,6 +48,9 @@ def cmd_eval(args: argparse.Namespace) -> int:
     else:
         extractor = LLMExtractor(args.model, args.prompt)
     examples = load_examples(args.split)[: args.limit]
+    if error := _tracking_server_error(_tracking_uri()):
+        print(error, file=sys.stderr)
+        return 2
     mlflow.set_tracking_uri(_tracking_uri())
     result = run_eval(
         examples, extractor, split=args.split, experiment=args.experiment, run_name=args.run_name

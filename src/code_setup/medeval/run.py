@@ -46,10 +46,14 @@ def run_eval(
     The tracking server comes from ``MLFLOW_TRACKING_URI`` (or a URI set with
     ``mlflow.set_tracking_uri`` before calling).
     """
+    # Fail on an unreachable tracking server before paying for any model calls.
+    mlflow.set_experiment(experiment)
     rows, scores = [], []
     for example in examples:
         extraction = extractor.extract(example.text)
-        score = score_example(list(example.medications), extraction.medications, extraction.error)
+        score = score_example(
+            list(example.medications), extraction.medications, extraction.error, extraction.error_type
+        )
         scores.append(score)
         rows.append(
             {
@@ -65,10 +69,12 @@ def run_eval(
         )
 
     metrics = aggregate(scores)
-    metrics["parse_errors"] = float(sum(1 for r in rows if any(e["type"] == "parse_error" for e in r["errors"])))
+    for error_type in ("parse_error", "api_error"):
+        metrics[f"{error_type}s"] = float(
+            sum(1 for r in rows if any(e["type"] == error_type for e in r["errors"]))
+        )
     metrics["mean_latency_s"] = sum(r["latency_s"] for r in rows) / len(rows) if rows else 0.0
 
-    mlflow.set_experiment(experiment)
     with mlflow.start_run(run_name=run_name) as run:
         mlflow.log_params(
             {

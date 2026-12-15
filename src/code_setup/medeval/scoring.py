@@ -19,12 +19,12 @@ class ExampleScore:
     strict_matches: int = 0
     dose_correct: int = 0
     frequency_correct: int = 0
-    parse_error: str | None = None
+    error: str | None = None
     errors: list[dict] = field(default_factory=list)
 
     @property
     def exact(self) -> bool:
-        return self.parse_error is None and self.strict_matches == self.gold == self.predicted
+        return self.error is None and self.strict_matches == self.gold == self.predicted
 
 
 def _key(m: Medication) -> tuple:
@@ -36,11 +36,15 @@ def _key(m: Medication) -> tuple:
 
 
 def score_example(
-    gold: list[Medication], predicted: list[Medication], parse_error: str | None = None
+    gold: list[Medication],
+    predicted: list[Medication],
+    error: str | None = None,
+    error_type: str = "parse_error",
 ) -> ExampleScore:
-    score = ExampleScore(gold=len(gold), predicted=len(predicted), parse_error=parse_error)
-    if parse_error:
-        score.errors.append({"type": "parse_error", "detail": parse_error})
+    """Score one note. ``error`` is why extraction failed; such a note is never exact."""
+    score = ExampleScore(gold=len(gold), predicted=len(predicted), error=error)
+    if error:
+        score.errors.append({"type": error_type, "detail": error})
     unmatched = [_key(p) for p in predicted]
     for g in gold:
         g_name, g_dose, g_freq = _key(g)

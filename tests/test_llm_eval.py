@@ -52,4 +52,5 @@ def test_llm_meets_quality_gate_on_dev(tracking_uri):
     result = run_eval(load_examples("dev"), LLMExtractor(MODEL), split="dev", experiment="llm-gate")
     failures = {r["id"]: r["errors"] for r in result.rows if not r["exact"]}
     assert result.metrics["parse_errors"] == 0, failures
+    assert result.metrics["api_errors"] == 0, failures
     assert result.metrics["strict_f1"] >= MIN_STRICT_F1, failures

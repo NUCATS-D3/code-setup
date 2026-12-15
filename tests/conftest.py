@@ -15,3 +15,15 @@ def tracking_uri(tmp_path, monkeypatch):
     mlflow.set_tracking_uri(uri)
     yield uri
     mlflow.set_tracking_uri(None)
+
+
+@pytest.fixture
+def api_error():
+    """Build an OpenAI API exception without the HTTP response its __init__ needs."""
+
+    def build(cls):
+        exc = cls.__new__(cls)
+        Exception.__init__(exc, "rejected")
+        return exc
+
+    return build

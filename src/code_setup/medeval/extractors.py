@@ -12,6 +12,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Protocol
 
+import openai
+
 from .dataset import Medication
 from .normalize import DOSE_PATTERN, find_frequency
 
@@ -21,6 +23,7 @@ class Extraction:
     medications: list[Medication]
     raw: str = ""
     error: str | None = None
+    error_type: str = "parse_error"
     latency_s: float = 0.0
     usage: dict[str, int] = field(default_factory=dict)
 
@@ -155,18 +158,27 @@ def parse_response(raw: str) -> list[Medication]:
 
 Complete = Callable[[list[dict]], tuple[str, dict[str, int]]]
 
+# Failures that hit one note (a content-filter rejection, a timeout, rate limiting
+# that outlasts the client's retries) are recorded and the run goes on. Anything
+# else, such as a bad key or an unknown deployment, would fail every note, so it
+# stops the run before more calls are made.
+PER_NOTE_API_ERRORS = (
+    openai.BadRequestError,
+    openai.RateLimitError,
+    openai.APITimeoutError,
+    openai.InternalServerError,
+)
+
 
 def openai_complete(model: str) -> Complete:
     """Build a completion function for the Azure OpenAI v1 endpoint in the environment."""
-    from openai import OpenAI
-
     base_url = os.environ.get("AZURE_OPENAI_BASE_URL") or os.environ.get("AZURE_OPENAI_ENDPOINT")
     api_key = os.environ.get("AZURE_OPENAI_API_KEY")
     if not base_url or not api_key:
         raise RuntimeError(
             "Set AZURE_OPENAI_BASE_URL and AZURE_OPENAI_API_KEY (for example in .envrc)."
         )
-    client = OpenAI(base_url=base_url, api_key=api_key)
+    client = openai.OpenAI(base_url=base_url, api_key=api_key, timeout=120.0, max_retries=3)
 
     def complete(messages: list[dict]) -> tuple[str, dict[str, int]]:
         response = client.chat.completions.create(
@@ -208,7 +220,13 @@ class LLMExtractor:
             {"role": "user", "content": text},
         ]
         start = time.perf_counter()
-        raw, usage = self.complete(messages)
+        try:
+            raw, usage = self.complete(messages)
+        except PER_NOTE_API_ERRORS as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            return Extraction(
+                [], error=error, error_type="api_error", latency_s=time.perf_counter() - start
+            )
         latency = time.perf_counter() - start
         try:
             medications, error = parse_response(raw), None
