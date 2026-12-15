@@ -13,38 +13,47 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Queue deploys instead of cancelling one midway (as GitHub's Pages starter does).
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  # The build runs third-party code (colloquium), so it gets no Pages or OIDC token.
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - name: Build slides
         run: |
           uvx colloquium@0.3.1 build slides/slides.md -o _site
           mv _site/slides.html _site/index.html
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy-retry.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       # The artifact list can lag the upload, so the first lookup sometimes finds
       # nothing ("No artifacts named github-pages"); see actions/deploy-pages#451.
-      # Retry only the deploy step: re-running the job would upload a second
+      # Retry only the deploy step. If both attempts fail, re-run just this job
+      # ("Re-run failed jobs"); re-running the build would upload a second
       # artifact and fail with "Multiple artifacts" instead.
       - id: deploy
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         continue-on-error: true
         with:
           artifact_name: ${{ inputs.force_retry && 'missing-artifact-retry-test' || 'github-pages' }}
@@ -53,4 +62,4 @@ jobs:
         run: sleep 20
       - id: deploy-retry
         if: steps.deploy.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
