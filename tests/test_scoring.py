@@ -33,6 +33,21 @@ def test_each_prediction_matches_at_most_one_gold():
     assert error_types(score) == ["spurious"]
 
 
+def test_same_name_medications_pair_by_dose_and_frequency_not_order():
+    gold = [M("insulin", "10 units", "qam"), M("insulin", "20 units", "qhs")]
+    score = score_example(gold, list(reversed(gold)))
+    assert score.exact
+    assert score.errors == []
+
+
+def test_same_name_partial_match_pairs_with_the_closest_gold():
+    gold = [M("insulin", "10 units", "qam"), M("insulin", "20 units", "qhs")]
+    predicted = [M("insulin", "20 units", "qam"), M("insulin", "10 units", "qam")]
+    score = score_example(gold, predicted)
+    assert (score.name_matches, score.strict_matches) == (2, 1)
+    assert error_types(score) == ["wrong_frequency"]
+
+
 def test_empty_gold_and_prediction_is_exact():
     assert score_example([], []).exact
 

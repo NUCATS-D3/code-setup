@@ -45,14 +45,32 @@ def score_example(
     score = ExampleScore(gold=len(gold), predicted=len(predicted), error=error)
     if error:
         score.errors.append({"type": error_type, "detail": error})
+    gold_keys = [_key(g) for g in gold]
     unmatched = [_key(p) for p in predicted]
-    for g in gold:
-        g_name, g_dose, g_freq = _key(g)
-        hit = next((p for p in unmatched if p[0] == g_name), None)
+    # Pair exact matches first, then same-name medications that agree on dose or
+    # frequency, then by name alone, so the order of predictions doesn't matter.
+    pairs: dict[int, tuple] = {}
+    for min_agreeing in (2, 1, 0):
+        for i, (g_name, g_dose, g_freq) in enumerate(gold_keys):
+            if i in pairs:
+                continue
+            hit = next(
+                (
+                    p
+                    for p in unmatched
+                    if p[0] == g_name and (p[1] == g_dose) + (p[2] == g_freq) >= min_agreeing
+                ),
+                None,
+            )
+            if hit is not None:
+                unmatched.remove(hit)
+                pairs[i] = hit
+    for i, g in enumerate(gold):
+        g_name, g_dose, g_freq = gold_keys[i]
+        hit = pairs.get(i)
         if hit is None:
             score.errors.append({"type": "missed", "gold": g.to_dict()})
             continue
-        unmatched.remove(hit)
         score.name_matches += 1
         _, p_dose, p_freq = hit
         score.dose_correct += p_dose == g_dose
