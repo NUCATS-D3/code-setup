@@ -49,9 +49,7 @@ def run_eval(
     rows, scores = [], []
     for example in examples:
         extraction = extractor.extract(example.text)
-        score = score_example(list(example.medications), extraction.medications)
-        if extraction.error:
-            score.errors.append({"type": "parse_error", "detail": extraction.error})
+        score = score_example(list(example.medications), extraction.medications, extraction.error)
         scores.append(score)
         rows.append(
             {
