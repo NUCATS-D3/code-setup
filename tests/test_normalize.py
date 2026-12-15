@@ -27,6 +27,7 @@ from code_setup.medeval.normalize import (
         ("5 mg/mL", "5 mg/mL"),
         ("10 IU", "10 units"),
         ("2 grams", "2 g"),
+        ("1 ıu, then 5 mg", "5 mg"),  # an unknown look-alike unit doesn't hide a later dose
         ("one tablet", "one tablet"),
         (None, None),
     ],

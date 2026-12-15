@@ -38,3 +38,10 @@ mlruns/
 
 # marimo session cache
 __marimo__/
+
+# Hypothesis example database
+.hypothesis/
+
+# Personal OpenCode overrides for this project, e.g. which model each agent role uses
+.opencode/opencode.json
+.opencode/opencode.jsonc

@@ -7,11 +7,14 @@ This project uses **bd** (beads) for issue tracking. Run `bd prime` for full wor
 ```sh
 uv sync --locked
 uv run pytest -q              # offline: unit tests and the baseline eval run
-uv run pytest -m llm -q       # real model: known hard cases and the dev quality gate
+MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q   # real model: hard cases + dev quality gate
 ```
 
 Run the offline suite after every change. Run the `llm` suite after changing
-prompts, parsing, or the model; it needs `AZURE_OPENAI_*` from `.envrc`.
+prompts, parsing, or the model; it needs `AZURE_OPENAI_*` from `.envrc`, and
+`MEDEVAL_RUN_PAID=1` as a prefix to that one command because it costs money. Never
+put it in `.envrc`, a shell profile, or the environment OpenCode starts in, or the
+agent roles inherit it.
 
 ## Eval demo rules (`src/code_setup/medeval`)
 
@@ -23,6 +26,59 @@ prompts, parsing, or the model; it needs `AZURE_OPENAI_*` from `.envrc`.
   rules, and say so in the issue.
 - Add a new prompt version instead of editing an old one, so runs stay comparable.
 - Cite MLflow run IDs for every metric you report. Never lower `MIN_STRICT_F1`.
+
+## Agent roles
+
+The `tester` and `reviewer` subagents are defined in `.opencode/agents/`.
+
+| Role | Who | Can |
+|---|---|---|
+| Developer | the main session (`build`) | edit code and tests, run every check, commit |
+| Tester | `tester` subagent | read the repo, edit only `tests/`, run `git status`/`diff`/`log`, `bd show`, the offline suite |
+| Reviewer | `reviewer` subagent | read the repo, run `git status`/`diff`/`log`/`show`, `bd show`/`list`, the offline suite; no edit tool |
+| Integration | the developer, through the `land-the-plane` skill | commit, push, `bd dolt push` after the gates below |
+
+The agent files set no model, so each role uses the session's model. To choose one
+per role, add an `agents` entry; it merges with the agent file and keeps its
+permissions. Put it in `.opencode/opencode.json` (git-ignored, just for you), or in
+a committed `opencode.json` at the root for a team default, which the personal file
+overrides:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "reviewer": { "model": "azure-openai/gpt-6.2-sol" },
+    "tester": { "model": "azure-claude/claude-opus-5-5" }
+  }
+}
+```
+
+Check the result with `opencode debug agents`. A review is more independent when
+the reviewer uses a different model family from the one that wrote the change.
+
+Each subagent starts from "deny everything" and is allowed only the tools and
+commands above. Its tools can't leave the repository, read `.envrc` or `.env`
+files, fetch web pages, or start other agents. These limits are best effort:
+running pytest executes the repository's code with your user's rights and
+environment, including the Azure keys `.envrc` loads, and a list of denied pytest
+options can't cover every way around them. The paid `llm` tests skip themselves
+unless `MEDEVAL_RUN_PAID=1` is set (checked in `tests/test_llm_eval.py`, and
+tested in `tests/test_paid_guard.py`), and the subagents are denied any command
+that sets it or uses `export`. The tester, which can edit `tests/`, is told not to
+weaken that check. The steps below are workflow rules that nothing enforces.
+
+For a bug or a behaviour change in `src/`:
+
+1. Ask the agent to have the `tester` subagent write the tests from the issue
+   first, and show them failing.
+2. Make the change until the offline suite (and the `llm` suite, when it applies) passes.
+3. Before landing, ask the agent to run the `reviewer` subagent on the changes. Fix
+   every blocking finding, or record in the issue why it is not a problem, then
+   review again. File non-blocking findings as issues.
+
+Docs-only and config-only changes may skip steps 1 and 3. Neither subagent may run
+the paid `llm` suite; the developer runs it.
 
 > **Architecture in one line:** Issues live in a local Dolt database
 > (`.beads/dolt/`); cross-machine sync uses `bd dolt push/pull` (a

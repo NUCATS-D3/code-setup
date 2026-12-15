@@ -2,8 +2,15 @@ import os
 
 import mlflow
 import pytest
+from hypothesis import settings
 
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+
+# The default profile is repeatable, so the pre-push hook and CI see the same examples.
+# "explore" searches randomly and much longer; use it to hunt for new failures.
+settings.register_profile("default", derandomize=True, deadline=None)
+settings.register_profile("explore", max_examples=5000, deadline=None)
+settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "default"))
 
 
 @pytest.fixture

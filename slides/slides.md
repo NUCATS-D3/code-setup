@@ -592,7 +592,7 @@ options:
       max: 1
 ```
 
-<!-- notes: Demo: uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then uv run pytest -m llm with v1 to show the failures, switch to v2, rerun, and code-setup compare. Then, once, the test split with --final. -->
+<!-- notes: Demo: uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then MEDEVAL_RUN_PAID=1 uv run pytest -m llm with v1 to show the failures, switch to v2, rerun, and code-setup compare. Then, once, the test split with --final. -->
 
 ---
 
@@ -601,7 +601,7 @@ options:
 ```sh
 uv run pytest -q                               # offline checks, about 2 s
 uv run code-setup eval --prompt v1             # logs a run; prints errors
-uv run pytest -m llm -q                        # known hard cases + dev gate
+MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q     # known hard cases + dev gate
 uv run code-setup compare <run-v1> <run-v2>    # metric deltas, fixed/broke
 uv run code-setup eval --split test --final    # once, configuration frozen
 ```

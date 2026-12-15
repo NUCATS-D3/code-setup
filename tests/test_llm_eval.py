@@ -1,7 +1,8 @@
-"""Quality gate against the real model. Opt in with ``uv run pytest -m llm``.
+"""Quality gate against the real model.
 
-It calls the Azure endpoint in the environment, so it needs network access and an
-API key, costs money, and can vary between runs. Ordinary ``uv run pytest`` skips it.
+Opt in with ``MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q``. It calls the Azure
+endpoint in the environment, so it needs network access and an API key, costs
+money, and can vary between runs. Ordinary ``uv run pytest`` deselects it.
 """
 
 import os
@@ -19,6 +20,14 @@ MIN_STRICT_F1 = 0.9
 
 pytestmark = [
     pytest.mark.llm,
+    # pytest options (-c, -o, --noconftest, combined short flags) can all undo the
+    # addopts that deselects these tests. This check lives in the test file and reads
+    # a variable you set on your own command line, never in .envrc, so the paid calls
+    # need a deliberate opt-in. The agent roles in .opencode/agents can't set it.
+    pytest.mark.skipif(
+        os.environ.get("MEDEVAL_RUN_PAID") != "1",
+        reason="calls the paid model endpoint; run MEDEVAL_RUN_PAID=1 uv run pytest -m llm",
+    ),
     pytest.mark.skipif(
         not os.environ.get("AZURE_OPENAI_API_KEY"), reason="AZURE_OPENAI_API_KEY is not set"
     ),

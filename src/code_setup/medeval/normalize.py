@@ -9,7 +9,8 @@ import re
 _UNITS = {
     "mg": "mg",
     "mcg": "mcg",
-    "µg": "mcg",
+    "µg": "mcg",  # micro sign
+    "μg": "mcg",  # Greek mu, which looks the same
     "ug": "mcg",
     "g": "g",
     "gram": "g",
@@ -28,7 +29,7 @@ _AMOUNT = r"(?:\d[\d,]*(?:\.\d+)?|\.\d+)"
 # a range separator, so "increased from 50 to 100 mg" still finds "100 mg".
 DOSE_PATTERN = re.compile(
     rf"(?P<amount>{_AMOUNT})(?:\s*[-–]\s*(?P<upper>{_AMOUNT}))?"
-    r"\s*(?P<unit>mcg|µg|ug|mg|ml|iu|units?|u|puffs?|grams?|g)"
+    r"\s*(?P<unit>mcg|µg|μg|ug|mg|ml|iu|units?|u|puffs?|grams?|g)"
     r"(?:\s*/\s*(?P<per>ml))?\b",
     re.IGNORECASE,
 )
@@ -74,22 +75,26 @@ def _clean(text: str) -> str:
 def normalize_name(name: str | None) -> str | None:
     if name is None:
         return None
-    return _clean(re.sub(r"[^\w\s-]", " ", name)) or None
+    # Lowercase first: some letters ("İ") lowercase to a letter plus a combining mark,
+    # which the punctuation filter then has to remove in the same pass.
+    return _clean(re.sub(r"[^\w\s-]", " ", name.lower())) or None
 
 
 def normalize_dose(dose: str | None) -> str | None:
     if dose is None:
         return None
-    match = DOSE_PATTERN.search(dose)
-    if not match:
-        return _clean(dose) or None
-    amount = _amount(match["amount"])
-    if match["upper"]:
-        amount += f"-{_amount(match['upper'])}"
-    unit = _UNITS[match["unit"].lower()]
-    if match["per"]:
-        unit += f"/{_UNITS[match['per'].lower()]}"
-    return f"{amount} {unit}"
+    for match in DOSE_PATTERN.finditer(dose):
+        # IGNORECASE also matches look-alike letters such as "ı" and "ſ" that .lower()
+        # keeps; skip such a unit instead of failing the whole run.
+        unit = _UNITS.get(match["unit"].lower())
+        per = _UNITS.get(match["per"].lower()) if match["per"] else None
+        if unit is None or (match["per"] and per is None):
+            continue
+        amount = _amount(match["amount"])
+        if match["upper"]:
+            amount += f"-{_amount(match['upper'])}"
+        return f"{amount} {unit}/{per}" if per else f"{amount} {unit}"
+    return _clean(dose) or None
 
 
 def _amount(text: str) -> str:

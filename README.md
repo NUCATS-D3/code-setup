@@ -816,7 +816,7 @@ The tests are in two groups:
 
 ```sh
 uv run pytest -q          # offline, about 2 s: normalizer, scorer, parser, MLflow logging, CLI
-uv run pytest -m llm -q   # real model: known hard cases and a dev quality gate (strict F1 ≥ 0.9)
+MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q   # real model: known hard cases and a dev quality gate (strict F1 ≥ 0.9)
 ```
 
 With the MLflow server from section 6 running and `.envrc` loaded:

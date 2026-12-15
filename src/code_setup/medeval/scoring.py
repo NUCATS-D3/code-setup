@@ -36,6 +36,10 @@ def _key(m: Medication) -> tuple:
     )
 
 
+def _sort_key(key: tuple) -> tuple:
+    return tuple((value is None, value or "") for value in key)
+
+
 def score_example(
     gold: list[Medication],
     predicted: list[Medication],
@@ -47,12 +51,20 @@ def score_example(
     if error:
         score.errors.append({"type": error_type, "detail": error})
     gold_keys = [_key(g) for g in gold]
-    unmatched = [_key(p) for p in predicted]
+    unmatched = sorted((_key(p) for p in predicted), key=_sort_key)
     # Pair exact matches first, then same-name medications that agree on dose or
-    # frequency, then by name alone, so the order of predictions doesn't matter.
+    # frequency, then by name alone. Both lists are walked in sorted order, so ties
+    # are broken the same way whatever order the model or the labels list them in.
+    # Then by the raw spelling, so equivalent labels ("Insulin", "insulin") also tie-break
+    # the same way.
+    gold_order = sorted(
+        range(len(gold)),
+        key=lambda i: (_sort_key(gold_keys[i]), _sort_key((gold[i].name, gold[i].dose, gold[i].frequency))),
+    )
     pairs: dict[int, tuple] = {}
     for min_agreeing in (2, 1, 0):
-        for i, (g_name, g_dose, g_freq) in enumerate(gold_keys):
+        for i in gold_order:
+            g_name, g_dose, g_freq = gold_keys[i]
             if i in pairs:
                 continue
             hit = next(
