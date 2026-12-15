@@ -14,6 +14,11 @@ wheels/
 # ...except the demo's, which hold only fake values
 !examples/direnv-demo/.envrc
 !examples/direnv-demo/*/.envrc
+.envrc.*
+.env
+.env.*
+*.env
+!*.env.example
 
 # Beads / Dolt files (added by bd init)
 .dolt/

@@ -20,15 +20,22 @@ use_secrets() {
   watch_file "$path"
   local exports
   exports=$(
-    # shellcheck disable=SC1090
-    . "$path"
+    local names=()
     for name in "$@"; do
-      if [[ ! $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-        echo "log_error 'use secrets: not a variable name: ${name//\'/}'"
-        continue
+      if [[ $name =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        names+=("$name")
+      else
+        printf 'log_error %q\n' "use secrets: not a variable name: $name"
       fi
+    done
+    # Only values from the file count, not ones inherited from the shell.
+    unset ${names[@]+"${names[@]}"}
+    # Whatever the file prints must not reach the eval below.
+    # shellcheck disable=SC1090
+    . "$path" >/dev/null
+    for name in ${names[@]+"${names[@]}"}; do
       if [[ -z ${!name:-} ]]; then
-        echo "log_error 'use secrets: $name is not set in $path'"
+        printf 'log_error %q\n' "use secrets: $name is not set in $path"
         continue
       fi
       printf 'export %s=%q\n' "$name" "${!name}"
