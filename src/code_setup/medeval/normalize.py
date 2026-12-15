@@ -33,12 +33,28 @@ DOSE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Ordered: longer or more specific phrases first.
+_HOURS = r"(?:h|hrs?|hours?)"
+_TIMES = {
+    2: r"(?:twice|two times|2 times|2x)",
+    3: r"(?:three times|3 times|3x)",
+    4: r"(?:four times|4 times|4x)",
+}
+
+
+def _times(n: int, period: str, adverb: str) -> str:
+    """Match "twice a day", "2 times per day", "2x daily" and the like."""
+    return rf"\b{_TIMES[n]}\s*(?:(?:a|per)\s+{period}|{adverb})\b"
+
+
+# Ordered: longer or more specific phrases first. A code of None means "q<hours>h".
 _SCHEDULES = [
-    (r"\bq\s*(\d+)\s*h\b|\bevery\s+(\d+)\s+hours?\b", None),
-    (r"\bfour times (?:a|per) day\b|\bfour times daily\b|\bq\.?i\.?d\.?\b", "qid"),
-    (r"\bthree times (?:a|per) day\b|\bthree times daily\b|\bt\.?i\.?d\.?\b", "tid"),
-    (r"\btwice (?:a|per) day\b|\btwice daily\b|\bb\.?i\.?d\.?\b", "bid"),
+    (rf"\bq\s*(\d+)\s*-\s*(\d+)\s*{_HOURS}\b|\bevery\s+(\d+)\s*(?:-|to)\s*(\d+)\s+{_HOURS}\b", None),
+    (rf"\bq\s*(\d+)\s*{_HOURS}\b|\bevery\s+(\d+)\s+{_HOURS}\b", None),
+    (rf"{_times(4, 'day', 'daily')}|\bq\.?i\.?d\.?\b", "qid"),
+    (rf"{_times(3, 'day', 'daily')}|\bt\.?i\.?d\.?\b", "tid"),
+    (rf"{_times(2, 'day', 'daily')}|\bb\.?i\.?d\.?\b", "bid"),
+    (_times(3, "week", "weekly"), "3x weekly"),
+    (_times(2, "week", "weekly"), "2x weekly"),
     (r"\bonce (?:a|per) week\b|\bonce weekly\b|\bevery week\b|\bweekly\b", "weekly"),
     (r"\bat bedtime\b|\bnightly\b|\bat night\b|\bq\.?h\.?s\.?\b", "qhs"),
     (r"\bevery morning\b|\bin the morning\b|\bq\.?a\.?m\.?\b", "qam"),
@@ -92,7 +108,7 @@ def find_frequency(text: str) -> str | None:
         match = pattern.search(text)
         if match:
             if code is None:
-                hours = match.group(1) or match.group(2)
+                hours = "-".join(g for g in match.groups() if g)
                 code = f"q{hours}h"
             schedule = code
             break
@@ -104,4 +120,8 @@ def find_frequency(text: str) -> str | None:
 def normalize_frequency(frequency: str | None) -> str | None:
     if frequency is None:
         return None
-    return find_frequency(frequency) or _clean(frequency) or None
+    found = find_frequency(frequency)
+    # "prn" alone would drop a schedule we don't recognize, such as "up to 3 per day".
+    if found == "prn" and re.search(r"\d", _PRN.sub("", frequency)):
+        return _clean(frequency)
+    return found or _clean(frequency) or None
