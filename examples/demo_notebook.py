@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = [
 #     "altair==6.4.0",
-#     "marimo",
+#     "marimo==0.26.1",
 #     "numpy==2.5.5",
 #     "polars==2.2.0",
 # ]

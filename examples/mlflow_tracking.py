@@ -6,10 +6,10 @@
 
 import argparse
 import os
-import socket
 import subprocess
 import sys
-from urllib.parse import urlsplit
+import urllib.request
+from pathlib import Path
 
 import mlflow
 import mlflow.sklearn
@@ -20,17 +20,21 @@ from sklearn.metrics import accuracy_score, confusion_matrix
 from sklearn.model_selection import train_test_split
 
 
+# git commands run here, so the tags describe this repository wherever you start the script.
+HERE = Path(__file__).resolve().parent
+
+
 def check_server(uri):
     """Fail fast: MLflow retries an unreachable server for minutes."""
-    parts = urlsplit(uri)
-    if parts.scheme not in ("http", "https"):
+    if not uri.startswith(("http://", "https://")):
         return
-    port = parts.port or (443 if parts.scheme == "https" else 80)
+    # urllib honours HTTPS_PROXY and friends, as MLflow's own requests do.
     try:
-        socket.create_connection((parts.hostname, port), timeout=3).close()
-    except OSError as error:
+        with urllib.request.urlopen(f"{uri.rstrip('/')}/health", timeout=5):
+            pass
+    except (OSError, ValueError) as error:
         sys.exit(
-            f"No MLflow server at {parts.hostname}:{port} ({error}). "
+            f"No MLflow server at {uri} ({error}). "
             "Start one (see the MLflow chapter of the book) or set MLFLOW_TRACKING_URI."
         )
 
@@ -72,7 +76,7 @@ def main():
             mlflow.set_tag("beads.issue", issue_id)
         try:
             revision = subprocess.check_output(
-                ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+                ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL, cwd=HERE
             ).strip()
         except (FileNotFoundError, subprocess.CalledProcessError):
             revision = None
@@ -80,7 +84,7 @@ def main():
             mlflow.set_tag("git.commit", revision)
             # A commit alone doesn't describe uncommitted experiment changes.
             dirty = subprocess.check_output(
-                ["git", "status", "--porcelain"], text=True
+                ["git", "status", "--porcelain"], text=True, cwd=HERE
             ).strip()
             mlflow.set_tag("git.dirty", str(bool(dirty)).lower())
 

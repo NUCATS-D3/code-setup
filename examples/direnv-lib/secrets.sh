@@ -15,12 +15,13 @@ use_secrets() {
     return 1
   fi
   local path=${SECRETS_DIR:-$HOME/.config/secrets}/$file.env
+  # Watch even a missing file, so creating it reloads the environment.
+  watch_file "$path"
   if [[ ! -r $path ]]; then
     log_error "use secrets: cannot read $path"
     return 1
   fi
-  watch_file "$path"
-  if [[ -n $(find "$path" -prune \( -perm -g=r -o -perm -o=r \)) ]]; then
+  if [[ -n $(find -L "$path" -prune \( -perm -g=r -o -perm -o=r \)) ]]; then
     log_error "use secrets: $path is readable by other users; run chmod 600 $path"
   fi
   local exports status=0

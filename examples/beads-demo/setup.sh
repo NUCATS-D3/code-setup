@@ -20,6 +20,7 @@ mkdir -p "$dir"
 cd "$dir"
 touch "$marker"
 git init -q
+echo "$marker" >> .git/info/exclude # keep it out of git status and commits
 bd init --prefix demo --skip-agents --skip-hooks --non-interactive --quiet
 
 bd create "Clinic visits dashboard" -t epic -p 1 --id demo-1 --silent \
