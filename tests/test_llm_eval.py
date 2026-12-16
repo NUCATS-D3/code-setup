@@ -7,8 +7,10 @@ money, and can vary between runs. Ordinary ``uv run pytest`` deselects it.
 
 import os
 
+import mlflow
 import pytest
 
+from code_setup.medeval.cli import _tracking_server_error
 from code_setup.medeval.dataset import load_examples
 from code_setup.medeval.extractors import LLMExtractor
 from code_setup.medeval.run import run_eval
@@ -60,8 +62,33 @@ def test_llm_handles_known_hard_case(extractor, example_id):
     assert score.exact, f"{KNOWN_HARD_CASES[example_id]}: {score.errors}"
 
 
-def test_llm_meets_quality_gate_on_dev(tracking_uri):
-    result = run_eval(load_examples("dev"), LLMExtractor(MODEL), split="dev", experiment="llm-gate")
+@pytest.fixture
+def gate_tracking_uri(tmp_path, monkeypatch):
+    """Log the gate where its run ID can be cited: your tracking server when
+    MLFLOW_TRACKING_URI is set, otherwise a throwaway store (the ID is still printed).
+    A relative URI such as sqlite:///mlflow.db writes into the current directory."""
+    uri = os.environ.get("MLFLOW_TRACKING_URI")
+    if uri:
+        if error := _tracking_server_error(uri):
+            pytest.fail(error)
+    else:
+        uri = f"sqlite:///{tmp_path / 'mlflow.db'}"
+        monkeypatch.chdir(tmp_path)
+    mlflow.set_tracking_uri(uri)
+    yield uri
+    mlflow.set_tracking_uri(None)
+
+
+def test_llm_meets_quality_gate_on_dev(gate_tracking_uri, capsys):
+    try:
+        result = run_eval(load_examples("dev"), LLMExtractor(MODEL), split="dev", experiment="llm-gate")
+    finally:
+        # Printed even when the run stops early, so a FAILED run can be cited too.
+        run = mlflow.last_active_run()
+        with capsys.disabled():
+            print(f"\nquality gate: run_id={run and run.info.run_id} tracking={gate_tracking_uri}")
+    with capsys.disabled():
+        print(f"quality gate: strict_f1={result.metrics['strict_f1']:.3f}")
     failures = {r["id"]: r["errors"] for r in result.rows if not r["exact"]}
     assert result.metrics["parse_errors"] == 0, failures
     assert result.metrics["api_errors"] == 0, failures

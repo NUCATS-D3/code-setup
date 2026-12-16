@@ -30,6 +30,9 @@ _TOKENS = [
     # Hyphenated and comma forms, which joining with spaces would never produce.
     "twice-daily", "three-times-daily", "x2", "1,5", "1e3", "mg/kg", "/kg", "kg", "/hr", "hr",
     "mg-100", "5 mL",
+    # Frequency spellings from code-setup-7k7.15.
+    "night", "evening", "hs", "HS", "h.s.", "qpm", "qod", "other", "6hrs", "q6–8h", "and",
+    "up", "qday", "qweek",
 ]  # fmt: skip
 phrases = st.lists(st.sampled_from(_TOKENS), min_size=1, max_size=8).map(" ".join)
 texts = st.one_of(phrases, st.text(max_size=40))
@@ -195,6 +198,32 @@ def test_hyphens_in_a_frequency_do_not_change_it(count, adverb):
     spaced = f"{count} {adverb}"
     assert normalize_frequency(f"{count}-{adverb}") == normalize_frequency(spaced)
     assert normalize_frequency(spaced.replace(" ", "-")) == normalize_frequency(spaced)
+
+
+@example("every night")
+@example("every evening")
+@example("every 6hrs")
+@example("q6–8h")
+@example("every 4 – 6 hours")
+@example("every morning and night")
+@example("up to 4 times daily as needed")
+@example("qod")
+@given(phrases)
+def test_frequency_normalization_is_idempotent(text):
+    once = normalize_frequency(text)
+    if once is not None:
+        assert normalize_frequency(once) == once
+
+
+_ROUTES = [" po", " PO", " iv", " IV", " per os", " per mouth", " per tube"]
+
+
+@example(dose="500 mg", per="", route=" per os")
+@example(dose="1 mg", per="/kg", route=" iv")
+@given(doses, st.sampled_from(["", "/kg", "/day", "/hr", "/5 mL"]), st.sampled_from(_ROUTES))
+def test_trailing_route_word_does_not_change_the_dose(dose, per, route):
+    # A route ("PO", "IV", "per os") says how, not how much.
+    assert normalize_dose(dose + per + route) == normalize_dose(dose + per)
 
 
 @given(medications)

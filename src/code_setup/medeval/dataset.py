@@ -21,7 +21,16 @@ class Medication:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Medication":
-        return cls(data["name"], data.get("dose"), data.get("frequency"))
+        """Build a gold label, rejecting typos and wrong types instead of reading None."""
+        if unknown := set(data) - {"name", "dose", "frequency"}:
+            raise ValueError(f"unknown medication fields {sorted(unknown)}: {data!r}")
+        name = data.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"medication needs a name: {data!r}")
+        for key in ("dose", "frequency"):
+            if data.get(key) is not None and not isinstance(data[key], str):
+                raise ValueError(f"{key} must be text or null: {data!r}")
+        return cls(name, data.get("dose"), data.get("frequency"))
 
     def to_dict(self) -> dict:
         return {"name": self.name, "dose": self.dose, "frequency": self.frequency}

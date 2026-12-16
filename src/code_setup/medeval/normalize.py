@@ -41,6 +41,14 @@ _REPEATED_UNIT = re.compile(
     rf"(?=(?:{_AMOUNT})\s*(?P<next>{_UNIT})\b)",
     re.IGNORECASE,
 )
+# How a dose is given ("PO", "IV", "per tube") is not part of the dose.
+# Bare "OS" (left eye) and "sq" ("per sq m", body surface area) are not routes here.
+_ROUTE = re.compile(
+    r"\s*\b(?:(?:per|by|via)\s+(?:os|mouth|(?:\w{1,7}[-\s]?)?tube)"
+    r"|(?:ng|g|j|peg|feeding)[-\s]?tube"
+    r"|p\.?o\.?|i\.?v\.?|i\.?m\.?|s\.?c\.?|subq|rectally|p\.?r\.?)(?![\w.])",
+    re.IGNORECASE,
+)
 # A denominator ("/kg", "per day", "/5 mL") or a second amount ("+ 125 mg") is part
 # of the dose, so it is kept, in a normalized spelling.
 _MORE_DOSE = re.compile(
@@ -62,18 +70,34 @@ def _times(n: int, period: str, adverb: str) -> str:
 
 # Ordered: longer or more specific phrases first. A code of None means "q<hours>h".
 _SCHEDULES = [
-    (rf"\bq\s*(\d+)\s*-\s*(\d+)\s*{_HOURS}\b|\bevery\s+(\d+)\s*(?:-|to)\s*(\d+)\s+{_HOURS}\b", None),
-    (rf"\bq\s*(\d+)\s*{_HOURS}\b|\bevery\s+(\d+)\s+{_HOURS}\b", None),
+    (rf"\bq\s*(\d+)\s*[-–]\s*(\d+)\s*{_HOURS}\b|\bevery\s+(\d+)\s*(?:[-–]|to)\s*(\d+)\s*{_HOURS}\b", None),
+    (rf"\bq\s*(\d+)\s*{_HOURS}\b|\bevery\s+(\d+)\s*{_HOURS}\b", None),
     (rf"{_times(4, 'day', 'daily')}|\bq\.?i\.?d\.?\b", "qid"),
     (rf"{_times(3, 'day', 'daily')}|\bt\.?i\.?d\.?\b", "tid"),
-    (rf"{_times(2, 'day', 'daily')}|\bb\.?i\.?d\.?\b", "bid"),
+    (
+        (
+            rf"{_times(2, 'day', 'daily')}|\bb\.?i\.?d\.?\b"
+            r"|\b(?:every\s+|in the\s+)?morning and (?:at\s+|in the\s+|every\s+)?"
+            r"(?:night|evening|bedtime)\b"
+            r"|\b(?:every\s+|in the\s+)?(?:evening|night) and (?:in the\s+|every\s+)?morning\b"
+        ),
+        "bid",
+    ),
     (_times(3, "week", "weekly"), "3x weekly"),
     (_times(2, "week", "weekly"), "2x weekly"),
-    (r"\bonce (?:a|per) week\b|\bonce weekly\b|\bevery week\b|\bweekly\b", "weekly"),
-    (r"\bat bedtime\b|\bnightly\b|\bat night\b|\bq\.?h\.?s\.?\b", "qhs"),
+    (r"\bonce (?:a|per) week\b|\bonce weekly\b|\bevery week\b|\bweekly\b|\bqweek\b", "weekly"),
+    (r"\bq\.?o\.?d\.?(?!\w)|\bevery other day\b", "qod"),
+    (
+        (
+            r"\bat bedtime\b|\bnightly\b|\bat night\b|\bevery night\b"
+            r"|\bq\.?h\.?s\.?(?!\w)|\bh\.?s\.?(?![\w-])"
+        ),
+        "qhs",
+    ),
+    (r"\bevery evening\b|\bin the evening\b|\bq\.?p\.?m\.?(?!\w)", "qpm"),
     (r"\bevery morning\b|\bin the morning\b|\bq\.?a\.?m\.?\b", "qam"),
     (
-        r"\bonce (?:a|per) day\b|\bonce daily\b|\bevery day\b|\bdaily\b|\bq\.?d\.?\b",
+        r"\bonce (?:a|per) day\b|\bonce daily\b|\bevery day\b|\bdaily\b|\bq\.?d\.?\b|\bqday\b",
         "daily",
     ),
 ]
@@ -96,6 +120,7 @@ def normalize_name(name: str | None) -> str | None:
 def normalize_dose(dose: str | None) -> str | None:
     if dose is None:
         return None
+    dose = _ROUTE.sub("", dose)
     dose = _REPEATED_UNIT.sub(_join_range, dose)
     for match in DOSE_PATTERN.finditer(dose):
         # IGNORECASE also matches look-alike letters such as "ı" and "ſ" that .lower()
@@ -130,7 +155,10 @@ def _join_range(match: re.Match) -> str:
 def _rest(text: str) -> str:
     """Normalize what follows a dose: "/ 5mL" -> "/5 mL", " per day" -> "/day"."""
     text = re.sub(r"\s*(?:/|\bper\b)\s*", "/", text.lower().replace("–", "-"))
-    text = re.sub(r"\s*([-+&])\s*", r" \1 ", text)
+    text = re.sub(r"/(?:hours?|hrs?|h)\b", "/hr", text)
+    text = re.sub(r"/(?:days?|d)\b", "/day", text)
+    text = re.sub(r"\s*(?:[+&]|\band\b)\s*", " + ", text)
+    text = re.sub(r"\s*-\s*", " - ", text)
     text = DOSE_PATTERN.sub(lambda m: _format(m) or m[0], text)
     return re.sub(r"\s+", " ", text).rstrip()
 
@@ -163,8 +191,22 @@ def find_frequency(text: str) -> str | None:
 def normalize_frequency(frequency: str | None) -> str | None:
     if frequency is None:
         return None
+    # A taper or step change ("BID x 7 days then daily", "daily then as needed") is not
+    # one schedule; keep it as written. "Daily for 5 days, then stop" has one schedule,
+    # and "bid then bid" changes only the dose, so both normalize as usual.
+    steps = [find_frequency(step) for step in re.split(r"\bthen\b", frequency, flags=re.IGNORECASE)]
+    steps = [code for code in steps if code]
+    if len(set(steps)) >= 2 and any(code != "prn" for code in steps):
+        return _clean(frequency)
+    # "Up to 4 times a day" is a cap, not a schedule. Read the schedule from the rest
+    # ("every 4-6 hours as needed, up to 4 times a day" is q4-6h prn); with no
+    # schedule besides the cap, keep the text as written.
+    rest = re.sub(r"\bup to\b[^,;]*", " ", frequency, flags=re.IGNORECASE)
+    if rest != frequency:
+        found = find_frequency(rest)
+        return found if found and found != "prn" else _clean(frequency)
     found = find_frequency(frequency)
-    # "prn" alone would drop a schedule we don't recognize, such as "up to 3 per day".
+    # "prn" alone would drop a schedule we don't recognize, such as "3 per day".
     if found == "prn" and re.search(r"\d", _PRN.sub("", frequency)):
         return _clean(frequency)
     return found or _clean(frequency) or None

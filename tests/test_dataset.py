@@ -1,4 +1,6 @@
-from code_setup.medeval.dataset import SPLITS, dataset_sha256, load_examples
+import pytest
+
+from code_setup.medeval.dataset import SPLITS, Medication, dataset_sha256, load_examples
 from code_setup.medeval.normalize import (
     normalize_dose,
     normalize_frequency,
@@ -24,6 +26,32 @@ def test_gold_labels_are_already_canonical():
             assert normalize_name(med.name) == med.name, example.id
             assert normalize_dose(med.dose) == med.dose, example.id
             assert normalize_frequency(med.frequency) == med.frequency, example.id
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        {"name": "aspirin", "dose": "81 mg", "frequncy": "daily"},  # typo'd key
+        {"dose": "81 mg", "frequency": "daily"},  # no name
+        {"name": None, "dose": "81 mg", "frequency": "daily"},
+        {"name": 5, "dose": "81 mg", "frequency": "daily"},
+        {"name": "aspirin", "dose": 81, "frequency": "daily"},
+        {"name": "aspirin", "dose": True, "frequency": "daily"},
+        {"name": "aspirin", "dose": "81 mg", "frequency": 1},
+        {"name": "aspirin", "dose": "81 mg", "frequency": True},
+        {"name": "aspirin", "dose": ["81 mg"], "frequency": "daily"},
+    ],
+)
+def test_medication_rows_are_validated(row):
+    # A typo'd key would otherwise silently become a None label.
+    with pytest.raises(ValueError):
+        Medication.from_dict(row)
+
+
+def test_medication_rows_allow_null_dose_and_frequency():
+    assert Medication.from_dict({"name": "aspirin", "dose": None, "frequency": None}) == Medication("aspirin")
+    row = {"name": "aspirin", "dose": "81 mg", "frequency": "daily"}
+    assert Medication.from_dict(row) == Medication("aspirin", "81 mg", "daily")
 
 
 def test_dataset_hash_is_pinned():

@@ -133,6 +133,16 @@ class ParseError(ValueError):
     pass
 
 
+class UnusableReply(Exception):
+    """The API answered, but the reply can't be scored: filtered or cut off."""
+
+    def __init__(self, message: str, error_type: str, usage: dict[str, int], raw: str):
+        super().__init__(message)
+        self.error_type = error_type
+        self.usage = usage
+        self.raw = raw  # kept in predictions.json, so you can see what came back
+
+
 def parse_response(raw: str) -> list[Medication]:
     """Parse the model's JSON reply into medications.
 
@@ -153,11 +163,13 @@ def parse_response(raw: str) -> list[Medication]:
         raise ParseError("expected a 'medications' list")
     medications = []
     for item in items:
-        if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+        name = item.get("name") if isinstance(item, dict) else None
+        if not isinstance(name, str) or not name.strip():
             raise ParseError(f"medication without a name: {item!r}")
         dose, frequency = item.get("dose"), item.get("frequency")
         for field_name, value in (("dose", dose), ("frequency", frequency)):
-            if isinstance(value, (dict, list)):
+            # bool is an int in Python, but true/false is not a dose or frequency.
+            if isinstance(value, (bool, dict, list)):
                 raise ParseError(f"{field_name} must be text or null: {item!r}")
         medications.append(
             Medication(
@@ -193,6 +205,8 @@ def openai_complete(model: str) -> Complete:
         raise RuntimeError(
             "Set AZURE_OPENAI_BASE_URL and AZURE_OPENAI_API_KEY (for example in .envrc)."
         )
+    # The model version each reply reports, so a run records what actually answered.
+    versions: set[str] = set()
     client = openai.OpenAI(base_url=base_url, api_key=api_key, timeout=120.0, max_retries=3)
 
     def complete(messages: list[dict]) -> tuple[str, dict[str, int]]:
@@ -207,8 +221,19 @@ def openai_complete(model: str) -> Complete:
                 "prompt_tokens": response.usage.prompt_tokens,
                 "completion_tokens": response.usage.completion_tokens,
             }
-        return response.choices[0].message.content or "", usage
+        if reported := getattr(response, "model", None):
+            fingerprint = getattr(response, "system_fingerprint", None)
+            versions.add(f"{reported} ({fingerprint})" if fingerprint else reported)
+        choice = response.choices[0]
+        content = choice.message.content or ""
+        # A filtered or cut-off reply may hold a partial list, so it is never scored.
+        if choice.finish_reason == "content_filter":
+            raise UnusableReply("content_filter: Azure blocked the reply", "api_error", usage, content)
+        if choice.finish_reason == "length":
+            raise UnusableReply("reply truncated at the length limit", "parse_error", usage, content)
+        return content, usage
 
+    complete.model_versions = versions
     return complete
 
 
@@ -233,7 +258,19 @@ class LLMExtractor:
             "prompt_version": self.prompt_version,
             # Catches a prompt edited in place, which would keep its version name.
             "prompt_sha256": hashlib.sha256(self.prompt.encode()).hexdigest()[:12],
+            # Neither is sent, so the deployment's defaults apply.
+            "temperature": "api-default",
+            "seed": "none",
         }
+
+    @property
+    def model_versions(self) -> set[str]:
+        """Model versions the API reported so far (empty for a fake ``complete``)."""
+        return set(getattr(self.complete, "model_versions", ()))
+
+    def reset_model_versions(self) -> None:
+        """Forget earlier replies' versions, so a run tags only what answered it."""
+        getattr(self.complete, "model_versions", set()).clear()
 
     def extract(self, text: str) -> Extraction:
         messages = [
@@ -251,6 +288,15 @@ class LLMExtractor:
                 error_type="api_error",
                 latency_s=time.perf_counter() - start,
                 endpoint_failure=isinstance(exc, ENDPOINT_ERRORS),
+            )
+        except UnusableReply as exc:
+            return Extraction(
+                [],
+                raw=exc.raw,
+                error=str(exc),
+                error_type=exc.error_type,
+                latency_s=time.perf_counter() - start,
+                usage=exc.usage,
             )
         latency = time.perf_counter() - start
         try:

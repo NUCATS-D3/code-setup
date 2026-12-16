@@ -4,6 +4,7 @@ import contextlib
 import os
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 import mlflow
 
@@ -24,13 +25,17 @@ class EvalResult:
     rows: list[dict]
 
 
+# git runs here, so the tags describe this repository wherever the CLI is started.
+_HERE = Path(__file__).resolve().parent
+
+
 def _git_tags() -> dict[str, str]:
     try:
         commit = subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL
+            ["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL, cwd=_HERE
         ).strip()
         dirty = subprocess.check_output(
-            ["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL
+            ["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL, cwd=_HERE
         ).strip()
     except (FileNotFoundError, subprocess.CalledProcessError):
         return {}
@@ -89,6 +94,8 @@ def run_eval(
         mlflow.set_tags(tags)
         if prompt := getattr(extractor, "prompt", None):
             mlflow.log_text(prompt, "prompt.txt")
+        if reset := getattr(extractor, "reset_model_versions", None):
+            reset()
         failed_in_a_row = 0
         try:
             for example in examples:
@@ -125,8 +132,11 @@ def run_eval(
             # complete=false. A logging failure here must not hide the real error.
             with contextlib.suppress(Exception):
                 _log_rows(rows)
+            with contextlib.suppress(Exception):
+                _tag_model_versions(extractor)
             raise
         _log_rows(rows)
+        _tag_model_versions(extractor)
 
         metrics = aggregate(scores)
         for error_type in ("parse_error", "api_error"):
@@ -136,8 +146,14 @@ def run_eval(
         metrics["mean_latency_s"] = sum(r["latency_s"] for r in rows) / len(rows)
         metrics.update({key: float(count) for key, count in tokens.items()})
         mlflow.log_metrics(metrics)
-        mlflow.set_tag("complete", "true")
+        # Every note failing (say, a deployment that rejects each request) is not a result.
+        mlflow.set_tag("complete", str(metrics["api_errors"] < len(rows)).lower())
     return EvalResult(run_id=run.info.run_id, metrics=metrics, rows=rows)
+
+
+def _tag_model_versions(extractor: Extractor) -> None:
+    if versions := getattr(extractor, "model_versions", None):
+        mlflow.set_tag("model.version", ", ".join(sorted(versions)))
 
 
 def _log_rows(rows: list[dict]) -> None:

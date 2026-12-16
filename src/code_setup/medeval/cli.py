@@ -58,7 +58,11 @@ def cmd_eval(args: argparse.Namespace) -> int:
     if args.extractor == "baseline":
         extractor = BaselineExtractor()
     else:
-        extractor = LLMExtractor(args.model, args.prompt)
+        try:
+            extractor = LLMExtractor(args.model, args.prompt)
+        except RuntimeError as exc:  # no Azure endpoint or key in the environment
+            print(exc, file=sys.stderr)
+            return 2
     examples = load_examples(args.split)[: args.limit]
     if error := _tracking_server_error(_tracking_uri()):
         print(error, file=sys.stderr)
@@ -81,20 +85,36 @@ def cmd_eval(args: argparse.Namespace) -> int:
         for row in failures:
             kinds = ", ".join(sorted({e["type"] for e in row["errors"]}))
             print(f"  {row['id']}: {kinds}")
+    if result.metrics["api_errors"] == len(result.rows):
+        print(
+            "\nEvery note failed with an API error; the run is tagged complete=false.",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
 def cmd_compare(args: argparse.Namespace) -> int:
+    if error := _tracking_server_error(_tracking_uri()):
+        print(error, file=sys.stderr)
+        return 2
     mlflow.set_tracking_uri(_tracking_uri())
     client = mlflow.MlflowClient()
-    a, b = client.get_run(args.run_a), client.get_run(args.run_b)
+    try:
+        a, b = client.get_run(args.run_a), client.get_run(args.run_b)
+    except mlflow.exceptions.MlflowException as exc:
+        print(f"Cannot read the runs {args.run_a}, {args.run_b}: {exc}", file=sys.stderr)
+        return 2
     for param in COMPARABLE_PARAMS:
         pa, pb = a.data.params.get(param), b.data.params.get(param)
         if pa != pb:
             print(f"warning: the runs differ in {param}: {pa} vs {pb}", file=sys.stderr)
     for label, run in (("A", a), ("B", b)):
         if run.data.tags.get("complete") == "false":
-            print(f"warning: run {label} stopped partway (complete=false)", file=sys.stderr)
+            print(
+                f"warning: run {label} stopped partway or every note failed (complete=false)",
+                file=sys.stderr,
+            )
     pa, pb = (r.data.params.get("prompt_sha256") for r in (a, b))
     same_version = a.data.params.get("prompt_version") == b.data.params.get("prompt_version")
     if pa and pb and pa != pb and same_version:
