@@ -18,20 +18,23 @@ MODEL = os.environ.get("MEDEVAL_MODEL", "gpt-6.2-sol")
 # Raise this as the extractor improves; never lower it to make a change pass.
 MIN_STRICT_F1 = 0.9
 
-pytestmark = [
-    pytest.mark.llm,
+pytestmark = pytest.mark.llm
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _paid_opt_in():
     # pytest options (-c, -o, --noconftest, combined short flags) can all undo the
     # addopts that deselects these tests. This check lives in the test file and reads
     # a variable you set on your own command line, never in .envrc, so the paid calls
     # need a deliberate opt-in. The agent roles in .opencode/agents can't set it.
-    pytest.mark.skipif(
-        os.environ.get("MEDEVAL_RUN_PAID") != "1",
-        reason="calls the paid model endpoint; run MEDEVAL_RUN_PAID=1 uv run pytest -m llm",
-    ),
-    pytest.mark.skipif(
-        not os.environ.get("AZURE_OPENAI_API_KEY"), reason="AZURE_OPENAI_API_KEY is not set"
-    ),
-]
+    # It is a fixture, not a skipif mark, because -p no:skipping turns marks off.
+    # Module scope, and a dependency of extractor, so it runs before the client is built.
+    if os.environ.get("MEDEVAL_RUN_PAID") != "1":
+        pytest.skip("calls the paid model endpoint; run MEDEVAL_RUN_PAID=1 uv run pytest -m llm")
+    if not os.environ.get("AZURE_OPENAI_API_KEY"):
+        pytest.skip("AZURE_OPENAI_API_KEY is not set")
+    if not (os.environ.get("AZURE_OPENAI_BASE_URL") or os.environ.get("AZURE_OPENAI_ENDPOINT")):
+        pytest.skip("AZURE_OPENAI_BASE_URL or AZURE_OPENAI_ENDPOINT is not set")
 
 
 # Dev cases that failed in an earlier run (see the README's worked example).
@@ -45,7 +48,7 @@ KNOWN_HARD_CASES = {
 
 
 @pytest.fixture(scope="module")
-def extractor():
+def extractor(_paid_opt_in):
     return LLMExtractor(MODEL)
 
 

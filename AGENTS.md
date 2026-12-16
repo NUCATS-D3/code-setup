@@ -59,14 +59,20 @@ the reviewer uses a different model family from the one that wrote the change.
 
 Each subagent starts from "deny everything" and is allowed only the tools and
 commands above. Its tools can't leave the repository, read `.envrc` or `.env`
-files, fetch web pages, or start other agents. These limits are best effort:
+files, fetch web pages, or start other agents. Neither role has the grep tool:
+OpenCode checks grep against the search pattern, not the file, so it would read
+the files the read rules deny. Shell commands that name a `.env*` file or use
+`--no-index` are denied too. These limits are best effort:
 running pytest executes the repository's code with your user's rights and
 environment, including the Azure keys `.envrc` loads, and a list of denied pytest
 options can't cover every way around them. The paid `llm` tests skip themselves
 unless `MEDEVAL_RUN_PAID=1` is set (checked in `tests/test_llm_eval.py`, and
 tested in `tests/test_paid_guard.py`), and the subagents are denied any command
-that sets it or uses `export`. The tester, which can edit `tests/`, is told not to
-weaken that check. The steps below are workflow rules that nothing enforces.
+that names it (a `MEDEVAL_RUN_PAID=0 uv run pytest ...` prefix is caught; checked
+on Dec 16 2026) or uses `export`, and any pytest command that mentions `llm` or
+disables a plugin (`no:`). The tester, which can edit `tests/`, is told never to
+set the variable, change that check, or call the real model. The steps below are
+workflow rules that nothing enforces.
 
 For a bug or a behaviour change in `src/`:
 

@@ -13,9 +13,8 @@ permissions:
   - action: "glob"
     resource: "*"
     effect: allow
-  - action: "grep"
-    resource: "*"
-    effect: allow
+  # No grep: its permission is checked against the pattern, not the file, so it
+  # would read .env/.envrc files that the read rules below deny.
   - action: "edit"
     resource: "tests/*"
     effect: allow
@@ -88,6 +87,24 @@ permissions:
   - action: "shell"
     resource: "uv run pytest* -p*"
     effect: deny
+  # Short flags can be grouped (-qm llm, -qp no:skipping), which the patterns above miss.
+  # Longer groups (-qqo) still get through; the real paid-test guard is the fixture in
+  # tests/test_llm_eval.py. -?c would also block --co, so it is left out.
+  - action: "shell"
+    resource: "uv run pytest* -?m*"
+    effect: deny
+  - action: "shell"
+    resource: "uv run pytest* -?p*"
+    effect: deny
+  - action: "shell"
+    resource: "uv run pytest* -?o*"
+    effect: deny
+  - action: "shell"
+    resource: "uv run pytest*no:*"
+    effect: deny
+  - action: "shell"
+    resource: "uv run pytest*llm*"
+    effect: deny
   - action: "shell"
     resource: "*--basetemp*"
     effect: deny
@@ -113,6 +130,13 @@ permissions:
   - action: "shell"
     resource: "export *"
     effect: deny
+  # Shell commands bypass the read rules: git diff --no-index prints any file.
+  - action: "shell"
+    resource: "*--no-index*"
+    effect: deny
+  - action: "shell"
+    resource: "*.env*"
+    effect: deny
 ---
 
 You write tests for this repository. You can edit only files under `tests/`, and you
@@ -130,6 +154,12 @@ do not fix the code under test: the developer does that.
    behaviour down, so tighten it or say why.
 4. Do not weaken, skip or delete existing tests, and never edit gold labels in
    `src/code_setup/medeval/data`.
+5. Never cause a real model call. Do not set `MEDEVAL_RUN_PAID` anywhere (command
+   line, `os.environ`, `conftest.py`, fixtures), except in the `env` of a guard-test
+   subprocess that also removes every `AZURE_OPENAI_*` variable or points it at a
+   closed local port. Do not change the paid-test guard in
+   `tests/test_llm_eval.py` or `tests/test_paid_guard.py` except to add bypass cases,
+   and do not call `LLMExtractor` or `openai_complete` without a fake `complete=`.
 
 Report: the tests you added (file::name), what each one checks, and the output
 showing which fail now and why. Note any requirement you found ambiguous instead of

@@ -13,9 +13,8 @@ permissions:
   - action: "glob"
     resource: "*"
     effect: allow
-  - action: "grep"
-    resource: "*"
-    effect: allow
+  # No grep: its permission is checked against the pattern, not the file, so it
+  # would read .env/.envrc files that the read rules below deny.
   # Agent rules come after the global ones, so re-close secrets and stay in the repo.
   - action: "external_directory"
     resource: "*"
@@ -91,6 +90,24 @@ permissions:
   - action: "shell"
     resource: "uv run pytest* -p*"
     effect: deny
+  # Short flags can be grouped (-qm llm, -qp no:skipping), which the patterns above miss.
+  # Longer groups (-qqo) still get through; the real paid-test guard is the fixture in
+  # tests/test_llm_eval.py. -?c would also block --co, so it is left out.
+  - action: "shell"
+    resource: "uv run pytest* -?m*"
+    effect: deny
+  - action: "shell"
+    resource: "uv run pytest* -?p*"
+    effect: deny
+  - action: "shell"
+    resource: "uv run pytest* -?o*"
+    effect: deny
+  - action: "shell"
+    resource: "uv run pytest*no:*"
+    effect: deny
+  - action: "shell"
+    resource: "uv run pytest*llm*"
+    effect: deny
   - action: "shell"
     resource: "*--basetemp*"
     effect: deny
@@ -115,6 +132,13 @@ permissions:
     effect: deny
   - action: "shell"
     resource: "export *"
+    effect: deny
+  # Shell commands bypass the read rules: git diff --no-index prints any file.
+  - action: "shell"
+    resource: "*--no-index*"
+    effect: deny
+  - action: "shell"
+    resource: "*.env*"
     effect: deny
 ---
 
