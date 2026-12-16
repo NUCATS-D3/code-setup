@@ -1,40 +1,61 @@
 ---
-title: "My agent coding setup"
-author: "Will Thompson"
-date: "December 2026"
-chapter_bar:
-  labels: true
-  slides: all
-footer:
-  left: "NUCATS D3"
-  right: "auto"
-custom_css: slides.css
+marp: true
+theme: rose-pine
+size: 16:9
+paginate: true
+title: My agent coding setup
+author: Will Thompson
+footer: 'NUCATS D3 · My agent coding setup'
+style: |
+  section { padding: 56px 64px; font-size: 26px; }
+  header { color: var(--subtle); letter-spacing: 0.04em; }
+  footer { color: var(--muted); font-size: 16px; }
+  h1 { margin-bottom: 20px; font-size: 40px; }
+  section.lead { justify-content: center; }
+  section.lead h1 { font-size: 60px; margin-bottom: 20px; }
+  section.lead p { color: var(--subtle); }
+  section.lead .eyebrow { color: var(--gold); font-size: 22px; letter-spacing: 0.12em; text-transform: uppercase; margin: 0; }
+  li { color: var(--text); }
+  p { font-weight: normal; }
+  .hljs-subst { color: var(--text); }
+  pre { font-size: 19px; line-height: 1.35; }
+  table { font-size: 22px; }
+  th { background: var(--overlay); color: var(--text); border-color: var(--highlight-high); }
+  td { background: var(--surface); color: var(--text); border-color: var(--highlight-high); }
+  tr:nth-child(2n) td { background: var(--highlight-low); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+  .cols.narrow-left { grid-template-columns: 45fr 55fr; }
+  .cols.wide-left { grid-template-columns: 55fr 45fr; }
+  .small { font-size: 21px; }
+  .small pre { font-size: 17px; }
+  .note, p.note { font-size: 18px; color: var(--subtle); }
+  .box { margin-top: 18px; padding: 10px 18px; border-left: 6px solid var(--foam); background: var(--surface); font-size: 22px; }
+  .box p { margin: 4px 0; }
+  .box strong { color: var(--foam); }
+  .bars { margin-top: 8px; }
+  .bars .row span { color: var(--text); }
+  .bars .row { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 12px; margin: 10px 0; font-size: 20px; }
+  .bars .bar { background: var(--iris); color: var(--base); font-weight: bold; padding: 6px 10px; text-align: right; border-radius: 3px; }
+  .bars .caption { font-size: 17px; color: var(--subtle); margin-top: 6px; }
 ---
 
-<!-- layout: title-left -->
+<!-- _class: lead -->
+<!-- _paginate: false -->
+<!-- _footer: '' -->
+
+<p class="eyebrow">Team tutorial</p>
 
 # My agent coding setup
 
-<div class="colloquium-title-eyebrow">Team tutorial</div>
-<div class="colloquium-title-rule"></div>
+Will Thompson · NUCATS D3 · December 2026
 
-<div class="colloquium-title-meta">
-<p class="colloquium-title-name">Will Thompson</p>
-<p>NUCATS D3 · December 2026</p>
-</div>
-
-<!-- notes: The full written version is the README in NUCATS-D3/code-setup. These slides follow it section by section. -->
+<!--
+The full written version is the book built from NUCATS-D3/code-setup. These slides follow it section by section.
+-->
 
 ---
 
-## Agenda
-
-<!-- columns: 22/78 -->
-
-```toc
-```
-
-|||
+# Agenda
 
 | Topic | What it gives you | Time |
 |---|---|---|
@@ -49,9 +70,7 @@ custom_css: slides.css
 
 ---
 
-<!-- layout: code -->
-
-## How the pieces fit together
+# How the pieces fit together
 
 ```text
 cd into a project ──► direnv loads that project's keys and endpoints
@@ -70,41 +89,51 @@ opencode ──► global AGENTS.md, skills, project AGENTS.md
 
 ---
 
-<!-- layout: section-break -->
-<!-- chapter: direnv -->
-<!-- eyebrow: Part 1 -->
+<!-- _class: lead -->
+<!-- header: 'Part 1 · direnv' -->
+<!-- _header: '' -->
 
-## direnv: per-project environment variables
+<p class="eyebrow">Part 1</p>
+
+# direnv: per-project environment variables
 
 ---
 
-## What direnv does
+# What direnv does
 
-<!-- columns: 55/45 -->
+<div class="cols wide-left">
+<div>
 
 - `cd` into a directory with a `.envrc`, and its variables are exported
 - `cd` out, and they are removed
 - The agent starts in your shell, so it uses **that directory's** key and endpoint
 - Different projects can use different Azure resources without changing agent config
 
-|||
+</div>
+<div>
 
 ```sh
 # ~/.zshrc
 eval "$(direnv hook zsh)"
 ```
 
-```box
-title: direnv allow
-tone: muted
-content: Required for every new or changed `.envrc`.
-```
+<div class="box">
+
+**direnv allow**
+
+Required for every new or changed `.envrc`.
+
+</div>
+
+</div>
+</div>
 
 ---
 
-## Keys in files, `.envrc` names a set
+# Keys in files, `.envrc` names a set
 
-<!-- columns: 50/50 -->
+<div class="cols">
+<div>
 
 **`~/.config/secrets/azure/`** (mode 700)
 
@@ -119,7 +148,8 @@ AIDA/
   ...the same files
 ```
 
-|||
+</div>
+<div>
 
 **A project's `.envrc`**
 
@@ -133,32 +163,35 @@ use azure IIL
 
 direnv loads only the **nearest** `.envrc`; `source_up` inherits from the parent.
 
+</div>
+</div>
+
 ---
 
-<!-- size: large -->
-
-## Rules
+# Rules
 
 - **No keys in `.envrc`.** It names a key set; keys live in the secrets file
 - **One place to rotate**: edit the secrets file, and every project picks it up
 - Still ignore `.envrc` in git; commit an `.envrc.example`
 - Agents can read files, so give them keys you can revoke easily
 
-<!-- notes: Demo: examples/direnv-demo (fake keys only; script in its README). cd into the parent, team-default, project-a, project-b and run ../show-env.sh in each; point out names-only output, source_up inheritance in project-a, and HF_TOKEN unset in project-b. -->
+<!--
+Demo. examples/direnv-demo (fake keys only; script in its README). cd into the parent, team-default, project-a, project-b and run ../show-env.sh in each; point out names-only output, source_up inheritance in project-a, and HF_TOKEN unset in project-b.
+-->
 
 ---
 
-<!-- layout: section-break -->
-<!-- chapter: herdr -->
-<!-- eyebrow: Part 2 -->
+<!-- _class: lead -->
+<!-- header: 'Part 2 · herdr' -->
+<!-- _header: '' -->
 
-## herdr: a terminal workspace for agents
+<p class="eyebrow">Part 2</p>
+
+# herdr: a terminal workspace for agents
 
 ---
 
-<!-- size: large -->
-
-## What herdr does
+# What herdr does
 
 - A persistent terminal multiplexer (like tmux), built for coding agents
 - Workspaces, tabs, and panes; the **sidebar shows each agent's state**
@@ -173,7 +206,7 @@ herdr integration status             # check after every herdr update
 
 ---
 
-## Plugins
+# Plugins
 
 | Plugin | What it gives you |
 |---|---|
@@ -184,7 +217,7 @@ herdr integration status             # check after every herdr update
 
 ---
 
-## Remote access
+# Remote access
 
 Run herdr **on the server** and attach from your laptop. Agents keep running while your laptop sleeps.
 
@@ -197,13 +230,16 @@ herdr machine status                        # check without prompting for auth
 - Use `ControlMaster` / `ControlPersist` in `~/.ssh/config` so you aren't asked to authenticate every time
 - Agents on the server need their own `.envrc` files there
 
-<!-- notes: Demo: two opencode panes on different issues, then show the sidebar status. Detach, then attach to the remote session. -->
+<!--
+Demo. Two opencode panes on different issues, then show the sidebar status. Detach, then attach to the remote session.
+-->
 
 ---
 
-## Remote machines in the desktop app
+# Remote machines in the desktop app
 
-<!-- columns: 50/50 -->
+<div class="cols">
+<div>
 
 **In the app**
 
@@ -211,7 +247,8 @@ herdr machine status                        # check without prompting for auth
 2. Pick a host from `~/.ssh/config`, or type `user@server`
 3. Click the machine's workspaces in the sidebar
 
-|||
+</div>
+<div>
 
 **If it needs a password, host key, or install**
 
@@ -221,25 +258,34 @@ hc machine ls          # "connected"
 hc machine login aida-mlflow
 ```
 
-```box
-title: Separate from terminal herdr
-tone: muted
-content: The app runs on herdr-core (`hc`), with its own machine list and probably its own sessions. Pick one for each server.
-```
+<div class="box">
 
-<!-- notes: The app's install: curl -fsSL https://releases.herdr.dev/app/install.sh | sh -->
+**Separate from terminal herdr**
+
+The app runs on herdr-core (`hc`), with its own machine list and probably its own sessions. Pick one for each server.
+
+</div>
+
+</div>
+</div>
+
+<!--
+The app's install is curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+-->
 
 ---
 
-<!-- layout: section-break -->
-<!-- chapter: OpenCode -->
-<!-- eyebrow: Part 3 -->
+<!-- _class: lead -->
+<!-- header: 'Part 3 · OpenCode' -->
+<!-- _header: '' -->
 
-## OpenCode: the coding agent
+<p class="eyebrow">Part 3</p>
+
+# OpenCode: the coding agent
 
 ---
 
-## Where things live
+# Where things live
 
 ```text
 ~/.config/opencode/
@@ -252,7 +298,7 @@ content: The app runs on herdr-core (`hc`), with its own machine list and probab
 
 ---
 
-## Keys from files, one provider per resource
+# Keys from files, one provider per resource
 
 ```json
 "azure-claude-aida": {
@@ -265,7 +311,7 @@ content: The app runs on herdr-core (`hc`), with its own machine list and probab
 }
 ```
 
-<div class="text-sm">
+<div class="small">
 
 - OpenCode's **background service ignores your terminal's environment**: a fake key exported in the terminal still got an answer
 - So providers read the **same key files** as direnv, and each resource is its own provider
@@ -276,15 +322,17 @@ content: The app runs on herdr-core (`hc`), with its own machine list and probab
 
 ---
 
-## AGENTS.md and skills
+# AGENTS.md and skills
 
-<!-- columns: 45/55 -->
+<div class="cols narrow-left">
+<div>
 
 **Project AGENTS.md** says what the project is, how to run and test it, the rules that must not be broken, and where things live.
 
 **Skills** are folders with a `SKILL.md`. The agent loads one only when its description matches the task.
 
-|||
+</div>
+<div>
 
 | Skill | Use |
 |---|---|
@@ -294,47 +342,53 @@ content: The app runs on herdr-core (`hc`), with its own machine list and probab
 | `marimo-*` | Notebook work |
 | `omop-query` | SQL on OMOP CDM |
 
+</div>
+</div>
+
 ---
 
-<!-- size: large -->
-
-## Habits
+# Habits
 
 - **Subagents** for parallel or exploratory work, so the main session's context stays clean
 - **Worktrees** when two agents need to edit the same repo
 - **Project plugins as guardrails**: lapidary blocks reads of PHI paths before any tool call runs
 
-<!-- notes: Demo: open opencode in a project, ask it to explain the repo, show a skill being loaded, show /models. -->
+<!--
+Demo. Open opencode in a project, ask it to explain the repo, show a skill being loaded, show /models.
+-->
 
 ---
 
-<!-- layout: section-break -->
-<!-- chapter: Beads -->
-<!-- eyebrow: Part 4 -->
+<!-- _class: lead -->
+<!-- header: 'Part 4 · Beads' -->
+<!-- _header: '' -->
 
-## Beads: an issue tracker agents can use
+<p class="eyebrow">Part 4</p>
+
+# Beads: an issue tracker agents can use
 
 ---
 
-<!-- size: large -->
-
-## Why Beads
+# Why Beads
 
 - Agents forget everything between sessions
 - TODO lists in chat are lost when the session ends
 - Beads: issues with **dependencies** and **acceptance criteria**, used through a CLI by you and the agent
 
-```box
-title: Where the data lives
-tone: muted
-content: A local Dolt database, synced through your git remote on `refs/dolt/data`, separate from your code.
-```
+<div class="box">
+
+**Where the data lives**
+
+A local Dolt database, synced through your git remote on `refs/dolt/data`, separate from your code.
+
+</div>
 
 ---
 
-## Setup
+# Setup
 
-<!-- columns: 2 -->
+<div class="cols">
+<div>
 
 **You**
 
@@ -346,7 +400,8 @@ bd dolt push --yes
 git push       # pushes that sync.remote commit
 ```
 
-|||
+</div>
+<div>
 
 **Teammates**
 
@@ -355,13 +410,14 @@ git clone <repo-url> && cd <repo>
 bd bootstrap   # clones the issue DB
 ```
 
-<div class="colloquium-footnote">
-GitHub email privacy blocks <code>bd dolt push</code> (<code>GH007</code>) unless your <b>global</b> git email is the noreply address.
+<p class="note">GitHub email privacy blocks <code>bd dolt push</code> (<code>GH007</code>) unless your <b>global</b> git email is the noreply address.</p>
+
+</div>
 </div>
 
 ---
 
-## Daily workflow
+# Daily workflow
 
 ```sh
 bd ready                                  # unblocked work, by priority
@@ -377,30 +433,30 @@ Agents run `bd prime` at the start of a session to load the workflow.
 
 ---
 
-<!-- size: large -->
-
-## How I use it
+# How I use it
 
 - **Epics** with clear acceptance criteria
 - Agents take `bd ready` work, **file follow-up issues** for anything out of scope, and close issues with **evidence**
 - End of session: **"land the plane"** (verify, commit, push, `bd sync`)
 - Human decisions stay open; agents must not mark them resolved
 
-<!-- notes: Demo: bd ready in this repo, bd show the tutorial epic, bd graph for dependencies. -->
+<!--
+Demo. bd ready in this repo, bd show the tutorial epic, bd graph for dependencies.
+-->
 
 ---
 
-<!-- layout: section-break -->
-<!-- chapter: marimo -->
-<!-- eyebrow: Part 5 -->
+<!-- _class: lead -->
+<!-- header: 'Part 5 · marimo' -->
+<!-- _header: '' -->
 
-## marimo: notebooks as plain Python files
+<p class="eyebrow">Part 5</p>
+
+# marimo: notebooks as plain Python files
 
 ---
 
-<!-- size: large -->
-
-## Why marimo for agent work
+# Why marimo for agent work
 
 - Each notebook is a **plain `.py` file**, so it has readable diffs and agents edit it like any other code
 - **Reactive**: dependent cells re-run automatically, so there is no hidden state
@@ -413,7 +469,7 @@ uvx marimo convert old.ipynb -o new.py   # convert from Jupyter
 
 ---
 
-## marimo skills
+# marimo skills
 
 | Skill | What it does |
 |---|---|
@@ -422,21 +478,23 @@ uvx marimo convert old.ipynb -o new.py   # convert from Jupyter
 | `jupyter-to-marimo` | Converts Jupyter notebooks |
 | `marimo-batch` | Prepares a notebook for scheduled runs |
 
-<!-- notes: Demo: open a notebook, ask the agent (with marimo-pair) to plot a DataFrame, and watch the cell appear and run. -->
+<!--
+Demo. Open a notebook, ask the agent (with marimo-pair) to plot a DataFrame, and watch the cell appear and run.
+-->
 
 ---
 
-<!-- layout: section-break -->
-<!-- chapter: MLflow -->
-<!-- eyebrow: Part 6 -->
+<!-- _class: lead -->
+<!-- header: 'Part 6 · MLflow' -->
+<!-- _header: '' -->
 
-## MLflow: experiment tracking
+<p class="eyebrow">Part 6</p>
+
+# MLflow: experiment tracking
 
 ---
 
-<!-- size: large -->
-
-## Give every result a run ID
+# Give every result a run ID
 
 - Log **parameters, metrics, models, and artifacts** for each experiment
 - direnv selects the tracking server; scripts and marimo notebooks log runs
@@ -445,7 +503,7 @@ uvx marimo convert old.ipynb -o new.py   # convert from Jupyter
 
 ---
 
-## Start a local tracking server
+# Start a local tracking server
 
 ```sh
 uvx --from 'mlflow>=3.0,<4' mlflow server \
@@ -466,7 +524,7 @@ Open **http://127.0.0.1:5000**. For remote agents, use a reachable team URI or r
 
 ---
 
-## Log and compare runs
+# Log and compare runs
 
 ```sh
 uv run examples/mlflow_tracking.py --n-estimators 10
@@ -478,11 +536,13 @@ uv run examples/mlflow_tracking.py --n-estimators 100
 - Tags the dataset, optional Beads issue, and available git revision
 - Select both runs in the UI to compare them; more trees may give the same accuracy
 
-<!-- notes: Demo: start the local tracking server, run both commands, open agent-coding-demo in the UI and compare runs. The script has inline dependencies that uv installs. -->
+<!--
+Demo. Start the local tracking server, run both commands, open agent-coding-demo in the UI and compare runs. The script has inline dependencies that uv installs.
+-->
 
 ---
 
-## In a script or marimo notebook
+# In a script or marimo notebook
 
 ```python
 import mlflow
@@ -500,9 +560,7 @@ In a reactive notebook, use a run button or dedicated training cell so display c
 
 ---
 
-<!-- size: large -->
-
-## Agent workflow
+# Agent workflow
 
 - Use **`MlflowClient`** with the same tracking URI to retrieve run metrics and artifacts
 - Ask: "Compare these two run IDs and cite their metrics in the Beads issue"
@@ -510,21 +568,23 @@ In a reactive notebook, use a run button or dedicated training cell so display c
 - Iterate on validation data; use the final test split once
 - Log only artifacts approved for the server; keep credentials in your secret store
 
-<!-- notes: The README includes a MlflowClient search example. Tracking provides evidence; acceptance checks still decide correctness. -->
+<!--
+The book's MLflow chapter includes a MlflowClient search example. Tracking provides evidence; acceptance checks still decide correctness.
+-->
 
 ---
 
-<!-- layout: section-break -->
-<!-- chapter: Verification -->
-<!-- eyebrow: Part 7 -->
+<!-- _class: lead -->
+<!-- header: 'Part 7 · Verification' -->
+<!-- _header: '' -->
 
-## Verification: an agent saying "done" proves nothing
+<p class="eyebrow">Part 7</p>
+
+# Verification: an agent saying "done" proves nothing
 
 ---
 
-<!-- size: large -->
-
-## Define "correct" first
+# Define "correct" first
 
 - Put the **acceptance criteria in the Beads issue** before the agent starts
 - For larger projects, write an **acceptance suite** first. The agent may not change the expected outputs
@@ -536,7 +596,7 @@ uv run --no-sync python tools/acceptance.py --epic copal-6ol --require-all
 
 ---
 
-## Make checking one command
+# Make checking one command
 
 In the project `AGENTS.md`:
 
@@ -551,9 +611,7 @@ The agent should never have to guess how to test.
 
 ---
 
-<!-- size: large -->
-
-## Ask for evidence, not summaries
+# Ask for evidence, not summaries
 
 - "Run the tests and **show me the output**"
 - Bug fixes: **write a failing test first**, show it fail, then show it pass
@@ -562,11 +620,10 @@ The agent should never have to guess how to test.
 
 ---
 
-## Worked example: an eval set guides the code
+# Worked example: an eval set guides the code
 
-<!-- columns: 45/55 -->
-
-<div class="text-sm">
+<div class="cols narrow-left">
+<div class="small">
 
 1. **Baseline** rules: strict F1 0.848
 2. **LLM, prompt v1**: 0.824, *worse*
@@ -576,30 +633,24 @@ The agent should never have to guess how to test.
 6. All tests pass; two v2 runs score 1.000; `compare` shows 4 fixed, 0 broken
 
 </div>
+<div class="bars">
 
-|||
+<div class="row"><span>baseline</span><div class="bar" style="width: 84.8%">0.848</div></div>
+<div class="row"><span>llm-v1</span><div class="bar" style="width: 82.4%">0.824</div></div>
+<div class="row"><span>llm-v2 a</span><div class="bar" style="width: 100%">1.000</div></div>
+<div class="row"><span>llm-v2 b</span><div class="bar" style="width: 100%">1.000</div></div>
+<p class="caption">Strict F1 on the dev split (16 synthetic notes)</p>
 
-```chart
-type: bar
-height: 340
-data:
-  labels: [baseline, llm-v1, llm-v2 a, llm-v2 b]
-  datasets:
-    - label: strict F1 (dev, 16 synthetic notes)
-      data: [0.848, 0.824, 1.0, 1.0]
-      color: "#4e2a84"
-options:
-  scales:
-    y:
-      min: 0
-      max: 1
-```
+</div>
+</div>
 
-<!-- notes: Demo: uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then MEDEVAL_RUN_PAID=1 uv run pytest -m llm with v1 to show the failures, switch to v2, rerun, and code-setup compare. Then, once, the test split with --final. -->
+<!--
+Demo. uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then MEDEVAL_RUN_PAID=1 uv run pytest -m llm with v1 to show the failures, switch to v2, rerun, and code-setup compare. Then, once, the test split with --final.
+-->
 
 ---
 
-## The loop in commands
+# The loop in commands
 
 ```sh
 uv run pytest -q                               # offline checks, about 2 s
@@ -609,17 +660,17 @@ uv run code-setup compare <run-v1> <run-v2>    # metric deltas, fixed/broke
 uv run code-setup eval --split test --final    # once, configuration frozen
 ```
 
-```box
-title: Rules in AGENTS.md
-tone: muted
-content: Iterate on dev only. Fix the prompt or extractor, never the scorer or the labels. Add new prompt versions. Never lower the gate. Cite run IDs.
-```
+<div class="box">
+
+**Rules in AGENTS.md**
+
+Iterate on dev only. Fix the prompt or extractor, never the scorer or the labels. Add new prompt versions. Never lower the gate. Cite run IDs.
+
+</div>
 
 ---
 
-<!-- size: large -->
-
-## Guardrails and review
+# Guardrails and review
 
 - **Plugins and hooks** that block dangerous tool calls, so safety doesn't depend on the agent following instructions
 - **Locked dependencies** and **CI** that runs the same Verify commands
@@ -628,27 +679,24 @@ content: Iterate on dev only. Fix the prompt or extractor, never the scorer or t
 
 ---
 
-<!-- layout: section-break -->
-<!-- chapter: Template -->
-<!-- eyebrow: Part 8 -->
+<!-- _class: lead -->
+<!-- header: 'Part 8 · Template' -->
+<!-- _header: '' -->
 
-## A new project with everything in place
+<p class="eyebrow">Part 8</p>
+
+# A new project with everything in place
 
 ---
 
-<!-- rows: 22/78 -->
-
-## Create a project
+# Create a project
 
 ```sh
 uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
 ```
 
-===
-
-<!-- row-columns: 50/50 -->
-
-<div class="text-sm">
+<div class="cols small">
+<div>
 
 | It asks | It sets |
 |---|---|
@@ -658,10 +706,7 @@ uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
 | marimo notebook? | `notebooks/explore.py` |
 
 </div>
-
-|||
-
-<div class="text-sm">
+<div>
 
 **Then it runs** (`--trust`):
 
@@ -673,14 +718,18 @@ uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
 Later: `uvx copier update --trust` brings template improvements in.
 
 </div>
+</div>
 
-<!-- notes: Demo: create cohort-notes with the AIDA key set; show the questions and the setup output; uv run pytest -q; open opencode and show the AIDA model; bd create a first issue. -->
+<!--
+Demo. Create cohort-notes with the AIDA key set; show the questions and the setup output; uv run pytest -q; open opencode and show the AIDA model; bd create a first issue.
+-->
 
 ---
 
-## Publish, and teammates join
+# Publish, and teammates join
 
-<!-- columns: 50/50 -->
+<div class="cols">
+<div>
 
 **You**
 
@@ -691,7 +740,8 @@ bd dolt push --yes   # first time
 git push
 ```
 
-|||
+</div>
+<div>
 
 **Each teammate**
 
@@ -705,9 +755,12 @@ bd bootstrap
 uv sync && uv run pytest -q
 ```
 
+</div>
+</div>
+
 ---
 
-## The PHI check on every commit
+# The PHI check on every commit
 
 ```text
 Possible PHI, secrets, or data files (matched text not shown):
@@ -718,7 +771,7 @@ Commit blocked. Remove the data, or if it is synthetic, add the path to
 .sensitive-allow or mark the line 'sensitive-scan: allow'.
 ```
 
-<div class="text-sm">
+<div class="small">
 
 - Finds SSNs, MRNs, dates of birth, phone numbers, patient emails, API keys, and data files (`.csv`, `.parquet`, databases, DICOM)
 - Shows **file, line, and rule, never the value**, so PHI doesn't reach terminal or agent logs
@@ -727,25 +780,23 @@ Commit blocked. Remove the data, or if it is synthetic, add the path to
 
 </div>
 
-<!-- notes: Demo: stage a synthetic CSV and a note with a DOB line, commit, and show the block. Then add the fixture path to .sensitive-allow to show the synthetic-data route. -->
+<!--
+Demo. Stage a synthetic CSV and a note with a DOB line, commit, and show the block. Then add the fixture path to .sensitive-allow to show the synthetic-data route.
+-->
 
 ---
 
-<!-- chapter-bar: hide -->
+<!-- header: '' -->
 
-<!-- size: large -->
-
-## Getting started
+# Getting started
 
 1. `brew install direnv uv beads gh node`; `gh auth login`; clone the repo
 2. Keys in `~/.config/secrets/`, helpers in `~/.config/direnv/lib/`, `use azure` in `.envrc`
-3. Install opencode 2 and copy `examples/opencode.json`
+3. Install opencode 2, copy `examples/opencode.json`, and add the secrets deny rules
 4. Install herdr, then `herdr integration install opencode`
 5. Skills: copy `beads` + `land-the-plane`; `npx skills add` `marimo-notebook` and `marimo-pair`
 6. New project: `uvx copier copy --trust gh:NUCATS-D3/agent-project-template x`
 7. Start MLflow and run `examples/mlflow_tracking.py`
 8. Take one issue from `bd ready` to "land the plane"
 
-<div class="colloquium-footnote">
-Everything is in the README: github.com/NUCATS-D3/code-setup
-</div>
+<p class="note">Everything is written up in the book built from github.com/NUCATS-D3/code-setup</p>

@@ -1,9 +1,9 @@
-name: Deploy slides to GitHub Pages
+name: Deploy the book and slides to GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths: [slides/**, .github/workflows/pages.yml]
+    paths: [book/**, slides/**, .github/workflows/pages.yml]
   workflow_dispatch:
     inputs:
       force_retry:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The build runs third-party code (colloquium), so it gets no Pages or OIDC token.
+  # The build runs third-party code (marp-cli, Jupyter Book), so it gets no Pages or OIDC token.
   build:
     runs-on: ubuntu-latest
     steps:
@@ -28,13 +28,16 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
-      - name: Build slides
-        run: |
-          uvx colloquium@0.3.1 build slides/slides.md -o _site
-          mv _site/slides.html _site/index.html
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      # The private Pages site is served from its own domain's root, so no BASE_URL.
+      # If it moves to <owner>.github.io/code-setup, set BASE_URL: /code-setup here.
+      - name: Build the slides and the book
+        run: book/build.sh --html
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: _site
+          path: book/_build/html
 
   deploy:
     needs: build

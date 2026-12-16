@@ -1,0 +1,91 @@
+---
+title: '4. Beads (`bd`): issue tracking agents can use'
+---
+
+**Why.** Agents forget everything between sessions, and TODO lists in chat are
+lost. Beads is an issue tracker with dependencies that both you and the agent
+use through a CLI. It holds the project's plan and the record of what was done.
+
+Where the data lives: issues are in a local [Dolt](https://www.dolthub.com/)
+database (a SQL database with git-style version control) under `.beads/`, which
+is gitignored. They sync through your normal git remote, but on a separate ref,
+`refs/dolt/data`, so issue updates never show up as code commits. Only the
+config, hooks, and README in `.beads/` are committed.
+
+## Setup in a repo
+
+```sh
+cd my-project
+bd init         # see below for what this writes
+bd doctor       # health check
+```
+
+`bd init` (v1.4.0) does more than create the database. It also:
+
+- writes `AGENTS.md` and `CLAUDE.md` with Beads instructions, plus a project
+  copy of the `beads` skill in `.agents/skills/beads/`;
+- installs hooks for Claude Code, Codex, and Cursor, and git hooks in `.beads/hooks/`;
+- **makes a git commit** of all of the above.
+
+The git hooks keep anything you add outside the `BEGIN/END BEADS INTEGRATION`
+markers, so they are a convenient place for project checks. This repo's
+`.beads/hooks/pre-push` runs the offline suite (`uv run pytest -q`) and aborts
+the push if it fails; `git push --no-verify` skips it.
+
+Use `--skip-agents` or `--skip-hooks` if you don't want those files. OpenCode
+reads the generated `AGENTS.md`, so `bd setup opencode` is only needed in a repo
+that was initialized with `--skip-agents`.
+
+## Sharing issues with the team
+
+```sh
+bd dolt push --yes   # first push only: publish the issue history to the git origin
+git push             # the first push commits sync.remote to .beads/config.yaml
+```
+
+The first time, `bd dolt push` without `--yes` refuses: it asks for consent
+before publishing the whole issue history to the remote it derived from `origin`.
+Adopting the remote commits `sync.remote` to `.beads/config.yaml`, which is why
+a `git push` follows. After that, plain `bd dolt push` (or `bd sync`) works.
+Teammates then set up with:
+
+```sh
+git clone https://github.com/NUCATS-D3/<repo>.git && cd <repo>
+bd bootstrap    # clones the issue database from refs/dolt/data
+```
+
+`.beads/issues.jsonl` is not part of syncing. It is an optional export for
+viewers and is off by default.
+
+> **GitHub email privacy.** If your GitHub account blocks pushes that expose your
+> email, `bd dolt push` fails with `GH007`, because Dolt writes commits with your
+> **global** git email. Setting the email in a single repo is not enough. Fix it with
+> `git config --global user.email <id>+<login>@users.noreply.github.com`
+> (find the address at github.com/settings/emails).
+
+## Daily workflow
+
+```sh
+bd ready                          # unblocked work, highest priority first
+bd show copal-6ol                 # full details + acceptance criteria
+bd update copal-6ol --claim       # assign to you + in_progress, atomically
+bd create "Handle empty input" -t bug -p 1
+bd dep add <issue> --blocked-by <blocker>
+bd close copal-6ol --reason "Done; tests in tests/test_x.py"
+bd sync                           # pull, check for conflicts, push the issue database
+```
+
+For agents: `bd prime` prints compact workflow context at the start of a session.
+
+## How I use it
+
+- I write **epics** with clear acceptance criteria. Agents pick up `bd ready`
+  work, file follow-up issues for anything out of scope, and close issues with a
+  reason that points to evidence (a test or a commit).
+- At the end of a session: "land the plane". The agent verifies, commits,
+  pushes, and runs `bd sync`, so the next session (or a teammate) can start from `bd ready`.
+- Human decisions stay as open issues. Agents must not mark them resolved.
+
+**Demo:** use [`examples/beads-demo`](https://github.com/NUCATS-D3/code-setup/tree/main/examples/beads-demo). `setup.sh` builds a
+throwaway repo with a small dependency chain, so you can claim, close, and add
+issues live without touching a real project's tracker.

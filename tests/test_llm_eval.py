@@ -37,7 +37,7 @@ def _paid_opt_in():
         pytest.skip("AZURE_OPENAI_BASE_URL or AZURE_OPENAI_ENDPOINT is not set")
 
 
-# Dev cases that failed in an earlier run (see the README's worked example).
+# Dev cases that failed in an earlier run (see the worked example in book/chapters/07-verification.md).
 # Each one pins down a labelling rule the prompt must convey.
 KNOWN_HARD_CASES = {
     "d05": "skip discontinued medications",

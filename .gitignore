@@ -27,9 +27,11 @@ wheels/
 .beads/proxieddb/
 *.gate.lock*
 
-# colloquium build output
-slides/slides.html
-_site/
+# Slide and book build output
+slides/*.html
+slides/*.pdf
+book/deck/
+book/_build/
 
 # Local MLflow tracking data and artifacts
 mlflow.db*

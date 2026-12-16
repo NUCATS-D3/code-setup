@@ -1,0 +1,30 @@
+version: 1
+project:
+  title: My agent coding setup
+  description: A walkthrough of the tools I use to work with coding agents, with the slides for the team tutorial.
+  github: https://github.com/NUCATS-D3/code-setup
+  # The Marp deck is built into deck/ before the book (see build.sh) and served as-is.
+  static_files:
+    - deck
+  plugins:
+    - type: javascript
+      path: plugins/base-url.mjs
+  toc:
+    - file: index.md
+    - file: slides.md
+    - title: Chapters
+      children:
+        - file: chapters/01-direnv.md
+        - file: chapters/02-herdr.md
+        - file: chapters/03-opencode.md
+        - file: chapters/04-beads.md
+        - file: chapters/05-marimo.md
+        - file: chapters/06-mlflow.md
+        - file: chapters/07-verification.md
+        - file: chapters/08-template.md
+    - file: getting-started.md
+site:
+  template: book-theme
+  options:
+    folders: true
+    logo_text: My agent coding setup

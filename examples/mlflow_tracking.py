@@ -31,7 +31,7 @@ def check_server(uri):
     except OSError as error:
         sys.exit(
             f"No MLflow server at {parts.hostname}:{port} ({error}). "
-            "Start one (see README section 6) or set MLFLOW_TRACKING_URI."
+            "Start one (see the MLflow chapter of the book) or set MLFLOW_TRACKING_URI."
         )
 
 
