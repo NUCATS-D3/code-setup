@@ -44,7 +44,7 @@ curl -fsSL https://opencode.ai/v2/install | bash   # OpenCode 2; the /install sc
 curl -fsSL https://herdr.dev/install.sh | sh       # herdr, into ~/.local/bin
 ```
 
-The two `curl ... | sh` lines run a script from the internet with your
+The two `curl` lines run a script from the internet with your
 account's rights. Open each URL and read the script before you run it the
 first time.
 

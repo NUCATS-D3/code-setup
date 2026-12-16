@@ -31,7 +31,7 @@ The agent should never have to guess how to test. In the project AGENTS.md:
 uv sync --locked
 uv run pytest -q
 uv run ruff check . && uv run ruff format --check .
-uv run python tools/acceptance.py --require-all
+uv run --no-sync python tools/acceptance.py --require-all
 ```
 
 ## 3. Ask for evidence, not summaries
@@ -141,6 +141,7 @@ keep this honest: dev split only, no loosening the scorer, and never lower the g
   ```jsonc
   "permissions": [
     { "action": "read",  "resource": "*.envrc",        "effect": "deny" },
+    { "action": "read",  "resource": "*.envrc.*",      "effect": "deny" },
     { "action": "read",  "resource": "*envrc.example", "effect": "allow" },
     { "action": "read",  "resource": "~/.config/secrets/*",  "effect": "deny" },
     { "action": "read",  "resource": "~/.config/secrets/**", "effect": "deny" },
@@ -152,10 +153,17 @@ keep this honest: dev split only, no loosening the scorer, and never lower the g
   ]
   ```
 
-  The read rules are reliable; I checked that the agent can no longer read even
-  a non-secret endpoint file under `~/.config/secrets/`. OpenCode's default rule
-  only covers `*.env` names, and the key files have no extension, so the
-  explicit rules matter. The shell rule blocks any command that names the
+  The read rules stop the read tool; I checked that the agent can no longer read
+  even a non-secret endpoint file under `~/.config/secrets/`. OpenCode's default
+  rule only covers `*.env` names, and the key files have no extension, so the
+  explicit rules matter. They do **not** stop the grep tool: OpenCode checks a
+  grep against its search pattern, not the files it opens, so a grep pointed at
+  a key file or `.envrc` prints the matching lines. I checked this with a dummy
+  file whose read was denied. A grep across the whole repository skips
+  git-ignored files such as `.envrc`, so the leak needs an explicit path. For
+  agents that must never see keys, also deny
+  `{ "action": "grep", "resource": "*", "effect": "deny" }`, as this
+  repository's `tester` and `reviewer` agents do. The shell rule blocks any command that names the
   secrets folder, including your own setup commands run through the agent, so
   run those in your terminal. Shell rules only catch the commands they
   name, so also keep keys in the secrets folder ([chapter 1](01-direnv.md)), not in `.envrc` itself, and tell

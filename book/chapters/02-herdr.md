@@ -80,6 +80,9 @@ terminal `herdr` server.
 curl -fsSL https://releases.herdr.dev/app/install.sh | sh   # installs the app and herdr-core
 ```
 
+Like the other install scripts, this one runs with your account's rights; read
+it before you run it the first time.
+
 To add a remote machine in the app:
 
 1. Open the machine menu at the bottom of the sidebar (or **Settings**) and
@@ -128,16 +131,10 @@ chmod +x ~/.local/bin/direnv
 echo 'eval "$(direnv hook bash)"' >> ~/.bashrc
 ```
 
-Then, from your laptop, copy the OpenCode config. It points to the key files
-but holds no keys:
-
-```sh
-ssh <server> mkdir -p .config/opencode
-scp ~/.config/opencode/opencode.json <server>:.config/opencode/
-```
-
-Finally, give the server the keys the same way as your laptop (chapters [1](01-direnv.md) and [3](03-opencode.md)): the key-set folder, owner-only, the helpers, and the OpenCode config that
-reads the key files. Then each project's `.envrc` there only names a set
+Then, from your laptop, give the server the keys the same way as your laptop
+(chapters [1](01-direnv.md) and [3](03-opencode.md)): the key-set folder,
+owner-only, the helpers, and the OpenCode config, which points to the key files
+but holds no keys. Each project's `.envrc` there then only names a set
 (`use azure IIL`), followed by `direnv allow`.
 
 ```sh
