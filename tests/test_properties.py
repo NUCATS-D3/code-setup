@@ -23,6 +23,9 @@ _TOKENS = [
     "daily", "weekly", "a", "per", "day", "week", "q", "q4", "h", "hrs", "hours", "every",
     "4", "to", "6", "as", "needed", "prn", "PRN", "bid", "b.i.d.", "tid", "at", "bedtime",
     "nightly", "morning", "then", "for", "pain",
+    # Hyphenated and comma forms, which joining with spaces would never produce.
+    "twice-daily", "three-times-daily", "x2", "1,5", "1e3", "mg/kg", "/kg", "kg", "/hr", "hr",
+    "mg-100", "5 mL",
 ]  # fmt: skip
 phrases = st.lists(st.sampled_from(_TOKENS), min_size=1, max_size=8).map(" ".join)
 texts = st.one_of(phrases, st.text(max_size=40))
@@ -94,6 +97,50 @@ def test_match_counts_stay_in_bounds(gold, predicted):
     assert score.strict_matches <= score.name_matches <= min(len(gold), len(predicted))
     assert score.dose_correct <= score.name_matches
     assert score.frequency_correct <= score.name_matches
+
+
+_AMOUNTS = ["1", "2", "10", "0.5", ".5", "2.5", "50", "1,000", "12,500"]
+_DOSE_UNITS = ["mg", "mcg", "µg", "units", "u", "IU", "g", "mL"]
+doses = st.builds(
+    lambda amount, upper, space, unit: f"{amount}{upper}{space}{unit}",
+    st.sampled_from(_AMOUNTS),
+    st.one_of(st.just(""), st.sampled_from(_AMOUNTS).map(lambda a: f"-{a}")),
+    st.sampled_from(["", " "]),
+    st.sampled_from(_DOSE_UNITS),
+)
+
+
+@example(dose="1 mg", per="/kg")
+@example(dose="50 mcg", per="/hr")
+@given(doses, st.sampled_from(["/kg", "/hr", "/ kg", " / hr", "/KG", "/h"]))
+def test_dose_denominator_changes_the_dose(dose, per):
+    # "1 mg/kg" and "1 mg" are different doses; merging them scores a wrong dose correct.
+    assert normalize_dose(dose + per) != normalize_dose(dose)
+
+
+@example(whole="1", frac="5")
+@given(
+    st.integers(1, 999).map(str),
+    st.text("0123456789", min_size=1, max_size=5).filter(lambda s: len(s) != 3),
+)
+def test_comma_not_followed_by_three_digits_is_not_dropped(whole, frac):
+    # "1,5 mg" may be 1.5 mg; only ",ddd" groups are thousands separators.
+    assert normalize_dose(f"{whole},{frac} mg") != normalize_dose(f"{whole}{frac} mg")
+
+
+@given(st.integers(1, 999), st.integers(0, 999))
+def test_thousands_comma_is_ignored(high, low):
+    assert normalize_dose(f"{high},{low:03d} mg") == normalize_dose(f"{high}{low:03d} mg")
+
+
+@given(
+    st.sampled_from(["twice", "three times", "four times", "2 times", "3x"]),
+    st.sampled_from(["daily", "weekly"]),
+)
+def test_hyphens_in_a_frequency_do_not_change_it(count, adverb):
+    spaced = f"{count} {adverb}"
+    assert normalize_frequency(f"{count}-{adverb}") == normalize_frequency(spaced)
+    assert normalize_frequency(spaced.replace(" ", "-")) == normalize_frequency(spaced)
 
 
 @given(medications)

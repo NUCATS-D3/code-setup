@@ -24,27 +24,40 @@ _UNITS = {
     "puffs": "puffs",
 }
 
-_AMOUNT = r"(?:\d[\d,]*(?:\.\d+)?|\.\d+)"
+# A comma only groups thousands ("1,000"); "1,5" or "1e3" is not read as an amount.
+_AMOUNT = r"(?<![\w.])(?<!\d,)(?:(?:\d{1,3}(?:,\d{3})+(?![\d,])|\d+)(?:\.\d+)?|\.\d+)"
+_UNIT = r"(?:mcg|µg|μg|ug|mg|ml|iu|units?|u|puffs?|grams?|g)"
 # Ranges ("1-2 puffs") and concentrations ("5 mg/mL") are kept whole; "to" is not
 # a range separator, so "increased from 50 to 100 mg" still finds "100 mg".
 DOSE_PATTERN = re.compile(
     rf"(?P<amount>{_AMOUNT})(?:\s*[-–]\s*(?P<upper>{_AMOUNT}))?"
-    r"\s*(?P<unit>mcg|µg|μg|ug|mg|ml|iu|units?|u|puffs?|grams?|g)"
-    r"(?:\s*/\s*(?P<per>ml))?\b",
+    rf"\s*(?P<unit>{_UNIT})"
+    r"(?:\s*(?:/|\bper\s)\s*(?P<per>ml))?\b",
     re.IGNORECASE,
+)
+# "50 mg-100 mg" is the range "50-100 mg" when both units are the same.
+_REPEATED_UNIT = re.compile(
+    rf"(?P<amount>{_AMOUNT})\s*(?P<unit>{_UNIT})\s*(?P<dash>[-–])\s*"
+    rf"(?=(?:{_AMOUNT})\s*(?P<next>{_UNIT})\b)",
+    re.IGNORECASE,
+)
+# A denominator ("/kg", "per day", "/5 mL") or a second amount ("+ 125 mg") is part
+# of the dose, so it is kept, in a normalized spelling.
+_MORE_DOSE = re.compile(
+    rf"\s*(?:/|\bper\b|(?:[-–+&]|\band\b)\s*{_AMOUNT}\s*{_UNIT}\b)", re.IGNORECASE
 )
 
 _HOURS = r"(?:h|hrs?|hours?)"
 _TIMES = {
-    2: r"(?:twice|two times|2 times|2x)",
-    3: r"(?:three times|3 times|3x)",
-    4: r"(?:four times|4 times|4x)",
+    2: r"(?:twice|two[\s-]times|2[\s-]times|2x|x\s*2)",
+    3: r"(?:three[\s-]times|3[\s-]times|3x|x\s*3)",
+    4: r"(?:four[\s-]times|4[\s-]times|4x|x\s*4)",
 }
 
 
 def _times(n: int, period: str, adverb: str) -> str:
     """Match "twice a day", "2 times per day", "2x daily" and the like."""
-    return rf"\b{_TIMES[n]}\s*(?:(?:a|per)\s+{period}|{adverb})\b"
+    return rf"\b{_TIMES[n]}[\s-]*(?:(?:a|per)[\s-]+{period}|{adverb})\b"
 
 
 # Ordered: longer or more specific phrases first. A code of None means "q<hours>h".
@@ -83,18 +96,43 @@ def normalize_name(name: str | None) -> str | None:
 def normalize_dose(dose: str | None) -> str | None:
     if dose is None:
         return None
+    dose = _REPEATED_UNIT.sub(_join_range, dose)
     for match in DOSE_PATTERN.finditer(dose):
         # IGNORECASE also matches look-alike letters such as "ı" and "ſ" that .lower()
         # keeps; skip such a unit instead of failing the whole run.
-        unit = _UNITS.get(match["unit"].lower())
-        per = _UNITS.get(match["per"].lower()) if match["per"] else None
-        if unit is None or (match["per"] and per is None):
+        result = _format(match)
+        if result is None:
             continue
-        amount = _amount(match["amount"])
-        if match["upper"]:
-            amount += f"-{_amount(match['upper'])}"
-        return f"{amount} {unit}/{per}" if per else f"{amount} {unit}"
+        if _MORE_DOSE.match(dose, match.end()):
+            result += _rest(dose[match.end() :])
+        return result
     return _clean(dose) or None
+
+
+def _format(match: re.Match) -> str | None:
+    unit = _UNITS.get(match["unit"].lower())
+    per = _UNITS.get(match["per"].lower()) if match["per"] else None
+    if unit is None or (match["per"] and per is None):
+        return None
+    amount = _amount(match["amount"])
+    if match["upper"]:
+        amount += f"-{_amount(match['upper'])}"
+    return f"{amount} {unit}/{per}" if per else f"{amount} {unit}"
+
+
+def _join_range(match: re.Match) -> str:
+    unit = _UNITS.get(match["unit"].lower())
+    if unit is not None and unit == _UNITS.get(match["next"].lower()):
+        return match["amount"] + match["dash"]
+    return match[0]
+
+
+def _rest(text: str) -> str:
+    """Normalize what follows a dose: "/ 5mL" -> "/5 mL", " per day" -> "/day"."""
+    text = re.sub(r"\s*(?:/|\bper\b)\s*", "/", text.lower().replace("–", "-"))
+    text = re.sub(r"\s*([-+&])\s*", r" \1 ", text)
+    text = DOSE_PATTERN.sub(lambda m: _format(m) or m[0], text)
+    return re.sub(r"\s+", " ", text).rstrip()
 
 
 def _amount(text: str) -> str:
