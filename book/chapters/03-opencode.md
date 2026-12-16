@@ -132,4 +132,6 @@ having many skills costs little context. Mine are in `~/.agents/skills/`:
   tool call runs.
 
 **Demo:** `cd` into a project and run `opencode`; ask it to "explain this repo"; show
-a skill being loaded; show `/models`.
+a skill being loaded; show `/models`. `/models` lists every model of every
+provider you have configured, so a presenter's personal providers appear next to
+the four in `examples/opencode.json`; type `azure` in its search box to narrow it.

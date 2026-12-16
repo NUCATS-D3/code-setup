@@ -33,7 +33,13 @@ export MLFLOW_TRACKING_URI="http://127.0.0.1:5000"
 export MLFLOW_EXPERIMENT_NAME="agent-coding-demo"
 # Optional: tag runs with the task you are working on
 export BEADS_ISSUE_ID="<issue-id>"
+# Optional: hide the hint MLflow 3 prints on every run
+export MLFLOW_DISABLE_AGENT_HINT=1
 ```
+
+Without these, the examples still work: they fall back to
+`http://127.0.0.1:5000` and the `agent-coding-demo` experiment. This repository's
+own `.envrc` sets only the Azure keys, so its demos rely on those defaults.
 
 For a team server, replace the URI with its URL and use the authentication
 settings supplied by its administrator. A server using MLflow basic auth reads

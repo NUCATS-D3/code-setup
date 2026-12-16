@@ -223,7 +223,7 @@ Run herdr **on the server** and attach from your laptop. Agents keep running whi
 
 ```sh
 herdr --remote user@server                  # one-off attach over SSH
-herdr machine add user@server --label gpu-box
+herdr machine add user@server --label aida-mlflow
 herdr machine status                        # check without prompting for auth
 ```
 
@@ -231,7 +231,7 @@ herdr machine status                        # check without prompting for auth
 - Agents on the server need their own `.envrc` files there
 
 <!--
-Demo. Two opencode panes on different issues, then show the sidebar status. Detach, then attach to the remote session.
+No demo here; the remote demo is on the next slide, in the desktop app. If asked: terminal herdr needs its remote server running first (herdr --remote aida-mlflow --session default).
 -->
 
 ---
@@ -270,6 +270,7 @@ The app runs on herdr-core (`hc`), with its own machine list and probably its ow
 </div>
 
 <!--
+Demo. In the Herdr app, open a workspace on aida-mlflow, start opencode in a project there, show its status in the sidebar next to local agents, close and reopen the app: the remote agent is still running. Before the talk, connect the VPN and check hc machine ls shows "connected"; without it, connecting times out after about 10 s. Fallback: show the steps on a local workspace.
 The app's install is curl -fsSL https://releases.herdr.dev/app/install.sh | sh
 -->
 
@@ -421,11 +422,11 @@ bd bootstrap   # clones the issue DB
 
 ```sh
 bd ready                                  # unblocked work, by priority
-bd show code-setup-r6j.1                  # details + acceptance criteria
-bd update code-setup-r6j.1 --claim        # assign to you + in_progress
+bd show demo-1.1                          # details + acceptance criteria
+bd update demo-1.1 --claim                # assign to you + in_progress
 bd create "Handle empty input" -t bug -p 1
 bd dep add <issue> --blocked-by <blocker>
-bd close code-setup-r6j.1 --reason "Done; verified by ..."
+bd close demo-1.1 --reason "Done; verified by ..."
 bd sync                                   # pull, check conflicts, push
 ```
 
@@ -441,7 +442,7 @@ Agents run `bd prime` at the start of a session to load the workflow.
 - Human decisions stay open; agents must not mark them resolved
 
 <!--
-Demo. bd ready in this repo, bd show the tutorial epic, bd graph for dependencies.
+Demo. examples/beads-demo: run setup.sh, cd into the demo repo, and follow the script in its README (bd ready, bd show, bd graph, claim, close, bd ready again). It never touches this repo's issues.
 -->
 
 ---
@@ -645,7 +646,7 @@ The agent should never have to guess how to test.
 </div>
 
 <!--
-Demo. uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then MEDEVAL_RUN_PAID=1 uv run pytest -m llm with v1 to show the failures, switch to v2, rerun, and code-setup compare. Then, once, the test split with --final.
+Demo. uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then MEDEVAL_PROMPT=v1 MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q to show the failures, rerun without MEDEVAL_PROMPT (v2), and code-setup compare. Then, once, the test split with --final.
 -->
 
 ---
@@ -715,13 +716,13 @@ uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
 3. `bd init` (its own commit)
 4. `direnv allow`
 
-Later: `uvx copier update --trust` brings template improvements in.
+Later: `uvx copier update --trust --defaults` brings template improvements in.
 
 </div>
 </div>
 
 <!--
-Demo. Create cohort-notes with the AIDA key set; show the questions and the setup output; uv run pytest -q; open opencode and show the AIDA model; bd create a first issue.
+Demo. Create cohort-notes with the AIDA key set (clear each pre-filled default with Ctrl-U before typing; type your own name and email); show the questions and the setup output; uv run pytest -q; open opencode and show the AIDA model; bd create a first issue.
 -->
 
 ---
@@ -781,7 +782,7 @@ Commit blocked. Remove the data, or if it is synthetic, add the path to
 </div>
 
 <!--
-Demo. Stage a synthetic CSV and a note with a DOB line, commit, and show the block. Then add the fixture path to .sensitive-allow to show the synthetic-data route.
+Demo. Stage a synthetic CSV and a note with a DOB line, commit, and show the block. Then move the CSV to tests/fixtures/synthetic/, add that path to .sensitive-allow, and commit again: the allow-list matches paths, so this only works under that folder.
 -->
 
 ---

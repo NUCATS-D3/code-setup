@@ -65,12 +65,13 @@ The tests are in two groups:
 ```sh
 uv run pytest -q          # offline, about 2 s: normalizer, scorer, parser, MLflow logging, CLI
 MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q   # real model: known hard cases and a dev quality gate (strict F1 ≥ 0.9)
+MEDEVAL_PROMPT=v1 MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q   # the same against prompt v1, which fails
 ```
 
 With the MLflow server from [chapter 6](06-mlflow.md) running and `.envrc` loaded:
 
 ```sh
-export BEADS_ISSUE_ID=<issue>            # tags each run with the task
+export BEADS_ISSUE_ID="<issue-id>"       # tags each run with the task
 uv run code-setup eval --extractor baseline
 uv run code-setup eval --prompt v1       # the LLM, first prompt
 uv run code-setup compare <run-a> <run-b>
@@ -78,7 +79,9 @@ uv run code-setup compare <run-a> <run-b>
 
 `eval` prints the run ID, the headline metrics, and the examples that were not
 exactly right. The test split needs `--split test --final`, so nobody tunes on it
-by accident.
+by accident. `code-setup eval` logs to its own experiment, `med-extraction-eval`
+(change it with `--experiment`), not to `MLFLOW_EXPERIMENT_NAME`, so open that
+experiment in the MLflow UI.
 
 **What happened when I built it.** I ran each step below, and the numbers are
 from my local MLflow server.

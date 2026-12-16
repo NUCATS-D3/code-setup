@@ -73,11 +73,11 @@ viewers and is off by default.
 
 ```sh
 bd ready                          # unblocked work, highest priority first
-bd show copal-6ol                 # full details + acceptance criteria
-bd update copal-6ol --claim       # assign to you + in_progress, atomically
+bd show demo-1.1                  # full details + acceptance criteria
+bd update demo-1.1 --claim        # assign to you + in_progress, atomically
 bd create "Handle empty input" -t bug -p 1
 bd dep add <issue> --blocked-by <blocker>
-bd close copal-6ol --reason "Done; tests in tests/test_x.py"
+bd close demo-1.1 --reason "Done; tests in tests/test_x.py"
 bd sync                           # pull, check for conflicts, push the issue database
 ```
 

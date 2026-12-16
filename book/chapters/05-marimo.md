@@ -33,9 +33,12 @@ visits with a clinic picker, and no chart yet.
 uvx marimo edit --sandbox --no-token examples/demo_notebook.py
 ```
 
-Keep the browser tab open (the agent joins that session), then ask the agent:
+If the notebook opens without outputs, your marimo settings don't run cells on
+startup (`auto_instantiate = false`); click **Run all**. Keep the browser tab
+open: the agent joins that session, and `marimo pair list` finds nothing until a
+tab is connected. Then ask the agent:
 *"Use marimo-pair to add a line chart of monthly visits per clinic, coloured by
-clinic, below the table."* The cell appears and runs in your tab; change the
+clinic, below the summary table."* The cell appears and runs in your tab; change the
 clinic picker and the chart follows. `--no-token` lets the agent find the
 server without a token.
 

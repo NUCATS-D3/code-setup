@@ -12,11 +12,13 @@ import pytest
 
 from code_setup.medeval.cli import _tracking_server_error
 from code_setup.medeval.dataset import load_examples
-from code_setup.medeval.extractors import LLMExtractor
+from code_setup.medeval.extractors import DEFAULT_PROMPT, LLMExtractor
 from code_setup.medeval.run import run_eval
 from code_setup.medeval.scoring import score_example
 
 MODEL = os.environ.get("MEDEVAL_MODEL", "gpt-6.2-sol")
+# MEDEVAL_PROMPT=v1 shows the earlier prompt failing the hard cases and the gate.
+PROMPT = os.environ.get("MEDEVAL_PROMPT", DEFAULT_PROMPT)
 # Raise this as the extractor improves; never lower it to make a change pass.
 MIN_STRICT_F1 = 0.9
 
@@ -51,7 +53,7 @@ KNOWN_HARD_CASES = {
 
 @pytest.fixture(scope="module")
 def extractor(_paid_opt_in):
-    return LLMExtractor(MODEL)
+    return LLMExtractor(MODEL, PROMPT)
 
 
 @pytest.mark.parametrize("example_id", sorted(KNOWN_HARD_CASES))
@@ -81,7 +83,7 @@ def gate_tracking_uri(tmp_path, monkeypatch):
 
 def test_llm_meets_quality_gate_on_dev(gate_tracking_uri, capsys):
     try:
-        result = run_eval(load_examples("dev"), LLMExtractor(MODEL), split="dev", experiment="llm-gate")
+        result = run_eval(load_examples("dev"), LLMExtractor(MODEL, PROMPT), split="dev", experiment="llm-gate")
     finally:
         # Printed even when the run stops early, so a FAILED run can be cited too.
         run = mlflow.last_active_run()

@@ -33,7 +33,7 @@ def _(mo):
     them are real.
 
     **Demo prompt for the agent (with `marimo-pair`):** *"Add a line chart of
-    monthly visits per clinic, coloured by clinic, below the table."*
+    monthly visits per clinic, coloured by clinic, below the summary table."*
     """)
 
 

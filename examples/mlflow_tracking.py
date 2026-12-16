@@ -13,6 +13,7 @@ from pathlib import Path
 
 import mlflow
 import mlflow.sklearn
+import sklearn
 from mlflow.models import infer_signature
 from sklearn.datasets import load_iris
 from sklearn.ensemble import RandomForestClassifier
@@ -104,6 +105,9 @@ def main():
             name="classifier",
             # Serialize the model trained here explicitly across MLflow 3 versions.
             serialization_format=mlflow.sklearn.SERIALIZATION_FORMAT_CLOUDPICKLE,
+            # Without this, MLflow records this repository's whole uv.lock as the model's
+            # requirements and warns about every version it differs from.
+            pip_requirements=[f"scikit-learn=={sklearn.__version__}"],
             signature=infer_signature(x_train, model.predict(x_train)),
             input_example=x_train[:2],
         )

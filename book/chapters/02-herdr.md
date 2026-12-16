@@ -62,7 +62,10 @@ herdr machine status          # check without prompting for auth
 herdr machine reconnect aida-mlflow
 ```
 
-`herdr machine add` installs or prepares the herdr server on the remote host. Tips:
+`herdr machine add` installs or prepares the herdr server on the remote host. If
+`herdr machine status` reports that the remote Herdr server "is stopped or
+incompatible", start it once with `herdr --remote aida-mlflow --session default`.
+Tips:
 
 - Put the host in `~/.ssh/config` with `ControlMaster auto` / `ControlPersist 10m`
   so reconnecting is fast and you are not asked for MFA every time.
@@ -161,3 +164,8 @@ installing or rotating keys, run `opencode service restart`, or Azure answers
 **Demo:** in the Herdr app, open a workspace on the server machine, start
 `opencode` in a project there, and show its status in the sidebar next to your
 local agents. Close the app and reopen it: the remote agent is still running.
+
+Before presenting, connect the VPN and run `hc machine ls`: each server should
+show "connected". Without the VPN, connecting takes about 10 seconds and then
+times out. If a server is unreachable on the day, show the same steps on your
+laptop's local workspace instead.

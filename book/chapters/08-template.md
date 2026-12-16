@@ -20,7 +20,10 @@ cd ~/projects
 uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
 ```
 
-Copier asks a few questions. Press Enter to accept a default.
+Copier asks a few questions. Press Enter to accept a default. Each default is
+pre-filled as editable text, so to give your own answer clear it first with
+**Ctrl-U**; otherwise what you type is appended to the default. The name and
+email defaults are the template author's: type your own.
 
 | Question | What it controls | Example |
 |---|---|---|
@@ -43,13 +46,16 @@ needs a missing tool prints what to run later instead of failing:
    section to `AGENTS.md`
 4. the check again, now in Beads' hook folder, and `direnv allow`
 
+`bd init` prints about 50 lines of database setup and "No Dolt remote
+configured"; both are expected. The remote is set when you publish the project.
+
 ## What you get
 
 ```text
 cohort-notes/
 ├── .envrc / .envrc.example   use azure AIDA, use secrets tokens HF_TOKEN, MLflow settings; no keys
 ├── opencode.json             {"model": "azure-claude-aida/claude-opus-5-5"}
-├── AGENTS.md, CLAUDE.md      Verify commands and rules for agents, plus Beads' section
+├── AGENTS.md, CLAUDE.md      Verify commands and rules for agents, plus two Beads sections
 ├── pyproject.toml, uv.lock   uv project; pytest skips tests marked llm unless you pass -m llm
 ├── src/cohort_notes/         your package
 ├── tests/                    a smoke test, and a pattern for a real-model quality gate
@@ -57,6 +63,7 @@ cohort-notes/
 ├── scripts/                  check_sensitive.py and install-hooks.sh (the PHI check)
 ├── .sensitive-allow          exceptions for the check, for synthetic data only
 ├── .agents/skills/           land-the-plane (also linked from .claude/skills) and beads
+├── .claude/, .codex/, .cursor/  hooks that bd init adds for those agents
 ├── .beads/                   the issue tracker
 └── .github/workflows/        the PHI check on every file, then the offline tests
 ```
@@ -65,7 +72,7 @@ cohort-notes/
 
 ```sh
 cd cohort-notes
-uv run pytest -q                                # 1 passed
+uv run pytest -q                                # 1 passed, 1 deselected (the llm test)
 bd create "Load the synthetic cohort" -t task   # the first issue
 opencode                                        # uses the AIDA model from opencode.json
 ```
@@ -83,14 +90,18 @@ git push             # pushes the sync.remote commit that bd just made
 
 ## Teammates joining
 
-A clone has the code and the hook scripts, but not the local setup. Each
-teammate, after their own machine setup:
+A clone has the code and the hook scripts, but not the local setup. Wait until
+the owner has run `bd dolt push` (above): before that, `bd bootstrap` finds no
+issues on GitHub and quietly creates an empty database, with the prefix
+`cohort_notes` instead of `cohort-notes`. Then each teammate, after their own
+machine setup:
 
 ```sh
 gh repo clone NUCATS-D3/cohort-notes && cd cohort-notes
 cp .envrc.example .envrc && direnv allow   # names the key set; no keys
 sh scripts/install-hooks.sh                # Beads' hooks plus the PHI check
 bd bootstrap                               # the issue database from GitHub
+chmod 700 .beads                           # bd warns when others can read it
 uv sync && uv run pytest -q
 ```
 
@@ -127,8 +138,11 @@ What to do:
 
 - **Real data:** unstage it (`git restore --staged <file>`), and keep it where
   the data is supposed to live, outside the repository.
-- **Synthetic test data:** add `path tests/fixtures/synthetic/*` to
-  `.sensitive-allow`, or end the line with `# sensitive-scan: allow`.
+- **Synthetic test data:** keep it under `tests/fixtures/synthetic/` and add
+  `path tests/fixtures/synthetic/*` to `.sensitive-allow`; the allow-list
+  matches paths, so a synthetic file elsewhere is still blocked. For a single
+  line, put `sensitive-scan: allow` anywhere on it (in a comment where the
+  format has one).
 - **Staff emails:** add `email-domain <domain>` to `.sensitive-allow`
   (`northwestern.edu` is there already).
 - **Never** `git commit --no-verify` to get past it. CI runs the same check on
@@ -145,7 +159,7 @@ When the template improves (a new rule in the check, a better `AGENTS.md`):
 
 ```sh
 git status                  # Copier needs a clean working tree
-uvx copier update --trust   # merges the new template version into the project
+uvx copier update --trust --defaults   # merges the new version; --defaults reuses your answers
 git diff                    # review, resolve any conflict markers, then commit
 ```
 
@@ -156,4 +170,5 @@ two files are the usual places.
 **Demo:** create a project with the AIDA key set, show the questions and the
 setup steps, run `uv run pytest -q`, and open `opencode` to show the AIDA model.
 Then stage a synthetic CSV and commit: the check blocks it without showing the
-contents. Finish with `bd create` for a first issue.
+contents. Move it to `tests/fixtures/synthetic/`, add that path to
+`.sensitive-allow`, and commit again to show the synthetic-data route. Finish with `bd create` for a first issue.

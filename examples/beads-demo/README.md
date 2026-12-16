@@ -27,6 +27,7 @@ Pass a different folder as the first argument if you like.
 ```sh
 bd ready                              # epic demo-1, 1.1 and 1.4 are ready; 1.2 and 1.3 are not
 bd show demo-1.2                      # acceptance criteria; DEPENDS ON 1.1, BLOCKS 1.3
+bd show demo-1.4                      # "Type: decision": bd ready doesn't mark it
 bd graph demo-1                       # layers: what can run now, what waits
 
 bd update demo-1.1 --claim            # assign to me + in_progress, atomically
@@ -45,8 +46,9 @@ Point out:
 - `--claim` is atomic, so two agents can't take the same issue.
 - `--reason` should point to evidence (a test, file, or commit), so the next
   session can check the work without rereading the chat.
-- `demo-1.4` is a `decision`. It shows up in `bd ready`, but it is for a person:
-  agents must not close it.
+- `demo-1.4` is a `decision`. It shows up in `bd ready` like any other issue
+  (only `bd show` says "Type: decision"), but it is for a person: agents must not
+  close it.
 - Child IDs (`demo-1.5`) come from the parent, so new work stays under its epic.
 
 Nothing here touches git remotes; the demo database is local only.
