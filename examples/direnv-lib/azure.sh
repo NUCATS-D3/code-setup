@@ -12,7 +12,7 @@
 #   process the shell starts, so list only the files a project's scripts need,
 #   e.g. use azure IIL openai-base-url openai-api-key
 #   The AZURE_* names not exported are unset, so none is left over from the
-#   parent environment. A missing or empty file is an error: its name is unset
+#   parent environment. A missing, empty or unreadable file is an error: its name is unset
 #   and the function returns 1 after exporting the rest.
 use_azure() {
   local set=${1:?usage: use azure <SET> [NAME...], e.g. use azure IIL}
@@ -43,8 +43,8 @@ use_azure() {
     file=$dir/$name
     # Watch even a missing file, so creating it reloads the environment.
     watch_file "$file"
-    if [[ ! -s $file ]]; then
-      log_error "use azure: $file is missing or empty"
+    if [[ ! -s $file || ! -r $file ]]; then
+      log_error "use azure: $file is missing, empty or unreadable"
       status=1
       continue
     fi
