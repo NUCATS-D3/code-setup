@@ -60,6 +60,7 @@ fi
 
 # Project addition (outside the beads markers, so `bd hooks install` keeps it).
 # Offline suite only; the llm tests need model credentials. Skip with --no-verify.
+# It tests the working tree, not exactly the commits being pushed; CI tests those.
 if command -v uv >/dev/null 2>&1; then
   echo >&2 "pre-push: running offline tests (uv run pytest -q)"
   uv run --locked pytest -q || {

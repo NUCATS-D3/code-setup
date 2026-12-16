@@ -12,7 +12,11 @@ from hypothesis import strategies as st
 
 from code_setup.medeval.dataset import Medication as M
 from code_setup.medeval.extractors import parse_response
-from code_setup.medeval.normalize import normalize_dose, normalize_frequency, normalize_name
+from code_setup.medeval.normalize import (
+    normalize_dose,
+    normalize_frequency,
+    normalize_name,
+)
 from code_setup.medeval.scoring import score_example
 
 # Words that appear in doses and frequencies, so generated phrases hit the regexes
@@ -90,7 +94,7 @@ def _best_pairing(gold, predicted):
     Tries every way to give each gold medication either nothing or a distinct
     prediction with the same normalized name, and keeps the lexicographic maximum.
     """
-    keys = lambda m: (normalize_name(m.name), normalize_dose(m.dose), normalize_frequency(m.frequency))  # noqa: E731
+    keys = lambda m: (normalize_name(m.name), normalize_dose(m.dose), normalize_frequency(m.frequency))
     gold_keys = [keys(g) for g in gold]
     pred_keys = [keys(p) for p in predicted]
 

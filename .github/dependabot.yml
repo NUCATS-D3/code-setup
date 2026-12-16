@@ -1,0 +1,11 @@
+# Weekly pull requests that move the SHA-pinned actions in .github/workflows to new
+# releases. Dependabot updates the SHA and the version comment together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

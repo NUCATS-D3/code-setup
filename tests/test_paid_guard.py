@@ -37,7 +37,7 @@ def test_llm_tests_skip_without_the_opt_in_variable(options, tmp_path):
     result = subprocess.run(
         [sys.executable, "-m", "pytest", str(LLM_TESTS), "-rs", "-p", "no:cacheprovider",
          "--rootdir", str(tmp_path), *options],
-        capture_output=True, text=True, env=env, cwd=tmp_path, timeout=120,
+        capture_output=True, text=True, env=env, cwd=tmp_path, timeout=120, check=False,
     )  # fmt: skip
     output = result.stdout + result.stderr
     summary = result.stdout.strip().splitlines()[-1]
@@ -62,7 +62,7 @@ def test_llm_tests_skip_when_opted_in_without_azure_settings(azure, tmp_path):
     result = subprocess.run(
         [sys.executable, "-m", "pytest", str(LLM_TESTS), "-rs", "-p", "no:cacheprovider",
          "--rootdir", str(tmp_path), "-o", "addopts="],
-        capture_output=True, text=True, env=env, cwd=tmp_path, timeout=120,
+        capture_output=True, text=True, env=env, cwd=tmp_path, timeout=120, check=False,
     )  # fmt: skip
     summary = result.stdout.strip().splitlines()[-1]
     assert "5 skipped" in summary, result.stdout + result.stderr

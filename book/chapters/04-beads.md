@@ -52,7 +52,13 @@ Teammates then set up with:
 ```sh
 git clone https://github.com/NUCATS-D3/<repo>.git && cd <repo>
 bd bootstrap    # clones the issue database from refs/dolt/data
+git config core.hooksPath .beads/hooks   # turn on the repo's git hooks
 ```
+
+`bd bootstrap` does not turn the hooks on, and `bd hooks install` writes
+Beads' stock hooks to `.git/hooks` instead of the repository's own (checked
+with bd 1.4.0), so a project check such as the pre-push tests below would not
+run. Pointing `core.hooksPath` at `.beads/hooks` uses the committed hooks.
 
 `.beads/issues.jsonl` is not part of syncing. It is an optional export for
 viewers and is off by default.

@@ -1,5 +1,9 @@
 from code_setup.medeval.dataset import SPLITS, dataset_sha256, load_examples
-from code_setup.medeval.normalize import normalize_dose, normalize_frequency, normalize_name
+from code_setup.medeval.normalize import (
+    normalize_dose,
+    normalize_frequency,
+    normalize_name,
+)
 
 
 def test_ids_are_unique_and_splits_known():

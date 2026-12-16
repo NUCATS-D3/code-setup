@@ -20,6 +20,18 @@ Pushing changes to `book/` or `slides/` rebuilds and redeploys the site.
 | `src/code_setup/medeval/`, `tests/` | The eval demo from the Verification chapter (`uv run pytest -q`) |
 | `AGENTS.md` | Instructions for coding agents working in this repo |
 
+## Working on this repo
+
+```sh
+gh repo clone NUCATS-D3/code-setup && cd code-setup
+bd bootstrap                              # the issue database
+git config core.hooksPath .beads/hooks    # pre-push runs the offline tests
+uv sync --locked && uv run pytest -q
+```
+
+The pre-push hook tests your working tree, not exactly the commits being
+pushed; CI (`.github/workflows/tests.yml`) tests the pushed commit.
+
 ## Build and preview
 
 You need `uv` and `node` (for `npx`).
