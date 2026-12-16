@@ -5,6 +5,7 @@ CI use it, and it gives the LLM something to beat. ``LLMExtractor`` calls a chat
 model through an OpenAI-compatible endpoint (Azure AI Foundry's ``/openai/v1``).
 """
 
+import hashlib
 import json
 import os
 import re
@@ -26,6 +27,9 @@ class Extraction:
     error_type: str = "parse_error"
     latency_s: float = 0.0
     usage: dict[str, int] = field(default_factory=dict)
+    # The API error says nothing about this note: the endpoint is unreachable,
+    # failing or rate limited. Several in a row stop the run.
+    endpoint_failure: bool = False
 
 
 class Extractor(Protocol):
@@ -166,16 +170,18 @@ def parse_response(raw: str) -> list[Medication]:
 
 Complete = Callable[[list[dict]], tuple[str, dict[str, int]]]
 
-# Failures that hit one note (a content-filter rejection, a timeout, rate limiting
-# that outlasts the client's retries) are recorded and the run goes on. Anything
-# else, such as a bad key or an unknown deployment, would fail every note, so it
-# stops the run before more calls are made.
+# Failures that hit one note (a content-filter rejection, a timeout or dropped
+# connection, rate limiting that outlasts the client's retries) are recorded and
+# the run goes on; run_eval stops after several endpoint failures in a row.
+# Anything else, such as a bad key or an unknown deployment, would fail every
+# note, so it stops the run before more calls are made.
 PER_NOTE_API_ERRORS = (
     openai.BadRequestError,
     openai.RateLimitError,
-    openai.APITimeoutError,
+    openai.APIConnectionError,  # includes APITimeoutError
     openai.InternalServerError,
 )
+ENDPOINT_ERRORS = (openai.RateLimitError, openai.APIConnectionError, openai.InternalServerError)
 
 
 def openai_complete(model: str) -> Complete:
@@ -220,7 +226,13 @@ class LLMExtractor:
         return PROMPTS[self.prompt_version]
 
     def params(self) -> dict[str, str]:
-        return {"extractor": self.name, "model": self.model, "prompt_version": self.prompt_version}
+        return {
+            "extractor": self.name,
+            "model": self.model,
+            "prompt_version": self.prompt_version,
+            # Catches a prompt edited in place, which would keep its version name.
+            "prompt_sha256": hashlib.sha256(self.prompt.encode()).hexdigest()[:12],
+        }
 
     def extract(self, text: str) -> Extraction:
         messages = [
@@ -233,7 +245,11 @@ class LLMExtractor:
         except PER_NOTE_API_ERRORS as exc:
             error = f"{type(exc).__name__}: {exc}"
             return Extraction(
-                [], error=error, error_type="api_error", latency_s=time.perf_counter() - start
+                [],
+                error=error,
+                error_type="api_error",
+                latency_s=time.perf_counter() - start,
+                endpoint_failure=isinstance(exc, ENDPOINT_ERRORS),
             )
         latency = time.perf_counter() - start
         try:

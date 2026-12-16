@@ -52,6 +52,9 @@ def cmd_eval(args: argparse.Namespace) -> int:
     if args.split == "test" and not args.final:
         print("The test split is for the final evaluation; pass --final to use it.", file=sys.stderr)
         return 2
+    if args.final and args.split != "test":
+        print("--final is only for the test split.", file=sys.stderr)
+        return 2
     if args.extractor == "baseline":
         extractor = BaselineExtractor()
     else:
@@ -89,6 +92,17 @@ def cmd_compare(args: argparse.Namespace) -> int:
         pa, pb = a.data.params.get(param), b.data.params.get(param)
         if pa != pb:
             print(f"warning: the runs differ in {param}: {pa} vs {pb}", file=sys.stderr)
+    for label, run in (("A", a), ("B", b)):
+        if run.data.tags.get("complete") == "false":
+            print(f"warning: run {label} stopped partway (complete=false)", file=sys.stderr)
+    pa, pb = (r.data.params.get("prompt_sha256") for r in (a, b))
+    same_version = a.data.params.get("prompt_version") == b.data.params.get("prompt_version")
+    if pa and pb and pa != pb and same_version:
+        print(
+            f"warning: prompt {a.data.params['prompt_version']} differs between the runs "
+            f"(prompt_sha256 {pa} vs {pb}); was it edited in place?",
+            file=sys.stderr,
+        )
     print(f"{'metric':24} {'A':>8} {'B':>8} {'B-A':>8}")
     for key in HEADLINE:
         va, vb = a.data.metrics.get(key, float("nan")), b.data.metrics.get(key, float("nan"))
