@@ -50,6 +50,17 @@ def test_same_name_partial_match_pairs_with_the_closest_gold():
     assert error_types(score) == ["wrong_frequency"]
 
 
+def test_same_name_partial_matches_maximize_correct_fields():
+    # Greedy pairing takes 10u qam <-> 10u qhs (dose right) and leaves 20u qhs <-> 30u qam
+    # (both wrong): 1 correct field. Pairing by frequency instead gets 2.
+    gold = [M("insulin", "10 units", "qam"), M("insulin", "20 units", "qhs")]
+    predicted = [M("insulin", "10 units", "qhs"), M("insulin", "30 units", "qam")]
+    score = score_example(gold, predicted)
+    assert (score.name_matches, score.strict_matches) == (2, 0)
+    assert (score.dose_correct, score.frequency_correct) == (0, 2)
+    assert error_types(score) == ["wrong_dose", "wrong_dose"]
+
+
 def test_empty_gold_and_prediction_is_exact():
     assert score_example([], []).exact
 
@@ -81,3 +92,22 @@ def test_aggregate_metrics():
     assert metrics["dose_accuracy"] == 0.5
     assert metrics["exact_match_rate"] == 0.5
     assert metrics["errors_spurious"] == 1.0
+
+
+def test_large_same_name_groups_use_the_greedy_fallback_consistently():
+    # 7 x 7 same-name items with no exact match have 5040 pairings, more than the
+    # full search allows. The predicted doses never occur in gold.
+    freqs = ["qam", "qhs", "daily"]
+    gold = [M("insulin", ["10 units", "20 units", "30 units"][i % 3], freqs[i % 2]) for i in range(7)]
+    predicted = [M("insulin", ["40 units", "50 units"][i % 2], freqs[i % 3]) for i in range(7)]
+    score = score_example(gold, predicted)
+    assert (score.name_matches, score.strict_matches, score.dose_correct) == (7, 0, 0)
+    # Gold has 4 qam and 3 qhs; predictions have 3 qam and 2 qhs, so at most 5 agree.
+    assert score.frequency_correct == 5
+    shuffled = score_example(gold[::-1], predicted[3:] + predicted[:3])
+    assert (shuffled.strict_matches, shuffled.dose_correct, shuffled.frequency_correct) == (
+        score.strict_matches,
+        score.dose_correct,
+        score.frequency_correct,
+    )
+    assert sorted(map(str, shuffled.errors)) == sorted(map(str, score.errors))

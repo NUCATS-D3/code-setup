@@ -84,6 +84,56 @@ def test_score_does_not_depend_on_list_order(gold, predicted, rng):
     )
 
 
+def _best_pairing(gold, predicted):
+    """(strict, name matches, correct fields) of the best pairing, by brute force.
+
+    Tries every way to give each gold medication either nothing or a distinct
+    prediction with the same normalized name, and keeps the lexicographic maximum.
+    """
+    keys = lambda m: (normalize_name(m.name), normalize_dose(m.dose), normalize_frequency(m.frequency))  # noqa: E731
+    gold_keys = [keys(g) for g in gold]
+    pred_keys = [keys(p) for p in predicted]
+
+    def best(i, used):
+        if i == len(gold_keys):
+            return (0, 0, 0)
+        options = [best(i + 1, used)]  # leave gold i unpaired
+        g_name, g_dose, g_freq = gold_keys[i]
+        for j, (p_name, p_dose, p_freq) in enumerate(pred_keys):
+            if j in used or p_name != g_name:
+                continue
+            strict, names, fields = best(i + 1, used | {j})
+            dose_ok, freq_ok = p_dose == g_dose, p_freq == g_freq
+            options.append((strict + (dose_ok and freq_ok), names + 1, fields + dose_ok + freq_ok))
+        return max(options)
+
+    return best(0, frozenset())
+
+
+small_medications = st.lists(
+    st.builds(
+        M,
+        st.sampled_from(["insulin", "aspirin"]),
+        st.sampled_from(["10 units", "20 units", "30 units"]),
+        st.sampled_from(["qam", "qhs", "daily"]),
+    ),
+    max_size=4,
+)
+
+
+@example(  # greedy pairing on dose first gets 1 correct field; the best pairing gets 2
+    gold=[M("insulin", "10 units", "qam"), M("insulin", "20 units", "qhs")],
+    predicted=[M("insulin", "10 units", "qhs"), M("insulin", "30 units", "qam")],
+)
+@given(small_medications, small_medications)
+def test_same_name_pairing_maximizes_correct_fields(gold, predicted):
+    score = score_example(gold, predicted)
+    strict, names, fields = _best_pairing(gold, predicted)
+    assert score.strict_matches == strict
+    assert score.name_matches == names
+    assert score.dose_correct + score.frequency_correct == fields
+
+
 @given(medications)
 def test_gold_scored_against_itself_is_exact(gold):
     score = score_example(gold, gold)

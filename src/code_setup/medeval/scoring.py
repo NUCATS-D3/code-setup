@@ -4,6 +4,7 @@ A prediction matches a gold medication when their normalized names are equal.
 A match is *strict* when the normalized dose and frequency are equal as well.
 """
 
+import itertools
 import math
 from collections import Counter
 from dataclasses import dataclass, field
@@ -40,6 +41,41 @@ def _sort_key(key: tuple) -> tuple:
     return tuple((value is None, value or "") for value in key)
 
 
+# Same-name groups with up to this many possible pairings are searched in full;
+# larger ones (a model repeating one name many times) fall back to a greedy pass.
+_MAX_PAIRINGS = 720
+
+
+def _agreeing(g: tuple, p: tuple) -> int:
+    return (g[1] == p[1]) + (g[2] == p[2])
+
+
+def _pair_same_name(gold: list[tuple[int, tuple]], predicted: list[tuple]) -> list[tuple]:
+    """Pair same-name medications so the most doses and frequencies agree.
+
+    Both lists are sorted, and the first best pairing wins, so ties are broken the
+    same way whatever order the inputs came in. Returns (gold index, prediction) pairs.
+    """
+    k = min(len(gold), len(predicted))
+    if math.perm(max(len(gold), len(predicted)), k) > _MAX_PAIRINGS:
+        pairs, left = [], list(predicted)
+        for min_agreeing in (1, 0):
+            for i, g in gold:
+                if any(j == i for j, _ in pairs):
+                    continue
+                hit = next((q for q in left if _agreeing(g, q) >= min_agreeing), None)
+                if hit is not None:
+                    left.remove(hit)
+                    pairs.append((i, hit))
+        return pairs
+    if len(gold) <= len(predicted):
+        options = ([(i, q) for (i, _), q in zip(gold, perm)] for perm in itertools.permutations(predicted, k))
+    else:
+        options = ([(i, q) for (i, _), q in zip(perm, predicted)] for perm in itertools.permutations(gold, k))
+    keys = dict(gold)
+    return max(options, key=lambda pairs: sum(_agreeing(keys[i], q) for i, q in pairs))
+
+
 def score_example(
     gold: list[Medication],
     predicted: list[Medication],
@@ -52,32 +88,27 @@ def score_example(
         score.errors.append({"type": error_type, "detail": error})
     gold_keys = [_key(g) for g in gold]
     unmatched = sorted((_key(p) for p in predicted), key=_sort_key)
-    # Pair exact matches first, then same-name medications that agree on dose or
-    # frequency, then by name alone. Both lists are walked in sorted order, so ties
-    # are broken the same way whatever order the model or the labels list them in.
-    # Then by the raw spelling, so equivalent labels ("Insulin", "insulin") also tie-break
-    # the same way.
+    # Pair exact matches first, then, within each name, the pairing of what is left
+    # with the most agreeing doses and frequencies (_pair_same_name). Both lists are
+    # walked in sorted order, so ties are broken the same way whatever order the model
+    # or the labels list them in; gold also sorts by raw spelling, so equivalent labels
+    # ("Insulin", "insulin") tie-break the same way.
     gold_order = sorted(
         range(len(gold)),
         key=lambda i: (_sort_key(gold_keys[i]), _sort_key((gold[i].name, gold[i].dose, gold[i].frequency))),
     )
     pairs: dict[int, tuple] = {}
-    for min_agreeing in (2, 1, 0):
-        for i in gold_order:
-            g_name, g_dose, g_freq = gold_keys[i]
-            if i in pairs:
-                continue
-            hit = next(
-                (
-                    p
-                    for p in unmatched
-                    if p[0] == g_name and (p[1] == g_dose) + (p[2] == g_freq) >= min_agreeing
-                ),
-                None,
-            )
-            if hit is not None:
-                unmatched.remove(hit)
-                pairs[i] = hit
+    for i in gold_order:
+        if gold_keys[i] in unmatched:
+            unmatched.remove(gold_keys[i])
+            pairs[i] = gold_keys[i]
+    # What is left of each name is paired so the most doses and frequencies agree.
+    for name in sorted({k[0] for k in gold_keys}, key=lambda n: (n is None, n or "")):
+        group = [(i, gold_keys[i]) for i in gold_order if i not in pairs and gold_keys[i][0] == name]
+        candidates = [p for p in unmatched if p[0] == name]
+        for i, hit in _pair_same_name(group, candidates):
+            unmatched.remove(hit)
+            pairs[i] = hit
     for i, g in enumerate(gold):
         g_name, g_dose, g_freq = gold_keys[i]
         hit = pairs.get(i)
