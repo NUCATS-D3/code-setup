@@ -24,6 +24,11 @@ agent roles inherit it.
 - Fix extraction errors in the prompt or extractor, not by loosening the scorer
   or editing gold labels. Change a label only when it contradicts the labelling
   rules, and say so in the issue.
+- Labelling rules: only the patient's current medications (not stopped ones,
+  allergies, or family members' drugs); the current dose after a change; the
+  generic ingredient name in lowercase, without device or formulation words such
+  as inhaler or tablet. A salt that names a distinct product stays in the name
+  (`metoprolol succinate` is extended release, `metoprolol tartrate` is not).
 - Add a new prompt version instead of editing an old one, so runs stay comparable.
 - Cite MLflow run IDs for every metric you report. Never lower `MIN_STRICT_F1`.
 
