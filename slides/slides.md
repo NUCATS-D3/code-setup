@@ -111,6 +111,7 @@ content: Required for every new or changed `.envrc`.
 ```text
 IIL/
   openai-endpoint
+  openai-base-url
   openai-api-key       (600)
   anthropic-endpoint
   anthropic-api-key    (600)
@@ -124,7 +125,7 @@ AIDA/
 
 ```sh
 # exports AZURE_OPENAI_API_KEY etc.,
-# from the _IIL set only
+# from the IIL set only
 use azure IIL
 ```
 
@@ -340,7 +341,9 @@ content: A local Dolt database, synced through your git remote on `refs/dolt/dat
 ```sh
 bd init        # DB, AGENTS.md, skill, hooks;
                # then commits
-bd dolt push   # adopts the git origin
+bd dolt push --yes
+               # 1st push: adopts git origin
+git push       # pushes that sync.remote commit
 ```
 
 |||
@@ -527,8 +530,8 @@ In a reactive notebook, use a run button or dedicated training cell so display c
 - For larger projects, write an **acceptance suite** first. The agent may not change the expected outputs
 
 ```sh
-uv run python tools/acceptance.py --validate
-uv run python tools/acceptance.py --epic copal-6ol --require-all
+uv run --no-sync python tools/acceptance.py --validate
+uv run --no-sync python tools/acceptance.py --epic copal-6ol --require-all
 ```
 
 ---

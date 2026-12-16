@@ -46,6 +46,10 @@ curl -fsSL https://opencode.ai/v2/install | bash   # OpenCode 2; the /install sc
 curl -fsSL https://herdr.dev/install.sh | sh       # herdr, into ~/.local/bin
 ```
 
+The two `curl ... | sh` lines run a script from the internet with your
+account's rights. Open each URL and read the script before you run it the
+first time.
+
 This repo is private to the NUCATS-D3 GitHub organization. Ask for access,
 then sign in once and clone it:
 
@@ -101,8 +105,26 @@ the agent's configuration.
    cd ~/.config/secrets/azure/IIL
    (umask 077
     printf '%s' 'https://<resource>.services.ai.azure.com/openai/v1' > openai-endpoint
-    pbpaste | tr -d '\n' > openai-api-key)   # copy the key in the Azure portal first
+    cp openai-endpoint openai-base-url
+    printf '%s' 'https://<resource>.services.ai.azure.com/anthropic/v1' > anthropic-endpoint)
    ```
+
+   Then copy the OpenAI key in the Azure portal and run:
+
+   ```sh
+   (umask 077; pbpaste | tr -d '\n' > openai-api-key)
+   ```
+
+   Copy the Anthropic key, and run this one separately (pasting both lines at
+   once would write the same key twice):
+
+   ```sh
+   (umask 077; pbpaste | tr -d '\n' > anthropic-api-key)
+   ```
+
+   `use azure` (below) expects all five files. For a resource without one of
+   the models, list the files that exist instead:
+   `use azure IIL openai-endpoint openai-base-url openai-api-key`.
 
 3. Install the helpers. direnv loads every file in `~/.config/direnv/lib/`
    before each `.envrc`, and `use <name>` calls the function `use_<name>`:
@@ -175,8 +197,6 @@ use azure AIDA
 - Agents can read files and environment variables. Give them keys you could
   revoke without much trouble, and tell them in `AGENTS.md` never to print
   secret values.
-- On macOS you can keep the secrets file's contents in Keychain instead:
-  `export AZURE_OPENAI_API_KEY_IIL=$(security find-generic-password -s azure-iil -w)`.
 
 **Demo:** use [`examples/direnv-demo`](examples/direnv-demo), which holds only fake
 values, so no real key appears on screen. Its folders show a parent `.envrc`, a
@@ -297,21 +317,24 @@ Things to know:
 
 The server needs its own copy of the tools, config, and keys, because agents there
 run in the server's shell. Without sudo, everything can go in your home directory
-(this assumes `~/.local/bin` is on the server's `PATH`):
+(this assumes `~/.local/bin` is on the server's `PATH`). As on the laptop, read
+each install script before piping it to a shell:
 
 ```sh
 # OpenCode 2, without editing shell files; then put it on PATH
 curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path
 ln -sf ~/.opencode/bin/opencode ~/.local/bin/opencode
 
-# direnv as a static binary, plus the hook for bash
+# direnv as a static binary (x86_64 or ARM), plus the hook for bash.
+# direnv publishes no checksums; the download comes straight from its GitHub releases.
+case $(uname -m) in aarch64 | arm64) arch=arm64 ;; *) arch=amd64 ;; esac
 curl -fsSL -o ~/.local/bin/direnv \
-  https://github.com/direnv/direnv/releases/latest/download/direnv.linux-amd64
+  "https://github.com/direnv/direnv/releases/latest/download/direnv.linux-$arch"
 chmod +x ~/.local/bin/direnv
 echo 'eval "$(direnv hook bash)"' >> ~/.bashrc
 ```
 
-Then, from your laptop, copy the OpenCode config. It names the key variables
+Then, from your laptop, copy the OpenCode config. It points to the key files
 but holds no keys:
 
 ```sh
@@ -414,7 +437,8 @@ each Azure resource is its own provider. See
 The `azure-openai` and `azure-openai-aida` providers follow the same pattern
 with `openai-api-key`. A provider's model names must match the **deployment**
 names on that resource; list them with
-`curl -H "api-key: $AZURE_OPENAI_API_KEY" "${AZURE_OPENAI_ENDPOINT%/openai/v1}/openai/deployments?api-version=2023-03-15-preview"`.
+`curl -H "api-key: $AZURE_OPENAI_API_KEY" "${AZURE_OPENAI_ENDPOINT%/openai/v1}/openai/deployments?api-version=2023-03-15-preview"`
+(keep this old `api-version`: newer ones no longer have this endpoint).
 
 A project picks its resource by picking a model, in its own `opencode.json`:
 
@@ -443,7 +467,7 @@ Or choose per session with `/models`, or per run with
 
    I tested this both ways: with a fake key in the file, the call fails only
    after the config reloads, and the restored key works after the next reload.
-3. Start a fresh Codex session in the project and send a short prompt.
+3. Start a fresh OpenCode session in the project and send a short prompt.
    Once every tool works, regenerate the old key in Azure.
 
 ### Instructions: AGENTS.md
@@ -506,7 +530,7 @@ bd init         # see below for what this writes
 bd doctor       # health check
 ```
 
-`bd init` (v1.3.4) does more than create the database. It also:
+`bd init` (v1.4.0) does more than create the database. It also:
 
 - writes `AGENTS.md` and `CLAUDE.md` with Beads instructions, plus a project
   copy of the `beads` skill in `.agents/skills/beads/`;
