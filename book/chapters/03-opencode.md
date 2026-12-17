@@ -122,6 +122,11 @@ having many skills costs little context. Mine are in `~/.agents/skills/`:
 | `writing-for-humans` | Style guide for write-ups |
 | `find-skills` | Find and install more skills |
 
+The [project template](08-template.md) supplies the landing skill and offers
+project-local evaluation and clinical guidance. Beads adds its integration
+during initialization. Install marimo, OMOP and clean-code skills separately
+when needed. Check which skills are already available before installing copies.
+
 ## Handy habits
 
 - Use **subagents** for parallel or exploratory work, so the main session's context

@@ -66,7 +66,9 @@ The full written version is the book built from NUCATS-D3/code-setup. These slid
 | marimo | Reactive notebooks stored as plain `.py` files | 5 min |
 | MLflow | Traceable experiment runs and comparisons | 10 min |
 | Verification | Checking agent work before you trust it | 10 min |
-| Template | A new project with all of it, plus a PHI check | 10 min |
+| Template | Project setup and clinical review | 10 min |
+
+<p class="note">70 minutes of material + 15 minutes for transitions and questions</p>
 
 ---
 
@@ -86,6 +88,21 @@ opencode ──► global AGENTS.md, skills, project AGENTS.md
         ├──► MLflow runs                      (traceable experiment results)
         └──► tests, acceptance suite, review  (evidence the work is correct)
 ```
+
+---
+
+# Working with clinical data
+
+| Activity | Default practice |
+|---|---|
+| Develop and test | Use synthetic fixtures in a separate coding workspace |
+| Ask an agent | Share code, approved schemas and cleared summaries |
+| Process records | An authorized operator runs reviewed code in approved compute |
+| Track experiments | Agree on destinations, aggregate metrics and retention |
+| Write issues | Describe behavior without patient details |
+| Release results | Obtain human clinical and output review |
+
+**Before using records**, confirm the purpose, data access and approvals with the project owner.
 
 ---
 
@@ -330,7 +347,9 @@ The app's install is curl -fsSL https://releases.herdr.dev/app/install.sh | sh
 
 **Project AGENTS.md** says what the project is, how to run and test it, the rules that must not be broken, and where things live.
 
-**Skills** are folders with a `SKILL.md`. The agent loads one only when its description matches the task.
+**Project skills** include `land-the-plane` and Beads setup. Copier offers evaluation and clinical guidance.
+
+**Machine skills** such as marimo and OMOP require separate installation.
 
 </div>
 <div>
@@ -640,13 +659,13 @@ The agent should never have to guess how to test.
 <div class="row"><span>llm-v1</span><div class="bar" style="width: 82.4%">0.824</div></div>
 <div class="row"><span>llm-v2 a</span><div class="bar" style="width: 100%">1.000</div></div>
 <div class="row"><span>llm-v2 b</span><div class="bar" style="width: 100%">1.000</div></div>
-<p class="caption">Strict F1 on the dev split (16 synthetic notes)</p>
+<p class="caption">Strict F1 on 16 synthetic dev notes<br>MLflow runs in chart order<br>b432ceb4 · 29203187 · 15a34442 · f06bbdf4</p>
 
 </div>
 </div>
 
 <!--
-Demo. uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then MEDEVAL_PROMPT=v1 MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q to show the failures, rerun without MEDEVAL_PROMPT (v2), and code-setup compare. Then, once, the test split with --final.
+Demo. uv run code-setup eval --prompt v1, open the run in MLflow, read predictions.json, then MEDEVAL_PROMPT=v1 MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q to show the failures, rerun without MEDEVAL_PROMPT (v2), and code-setup compare. Show the existing final run ec4d3c10aa294f2088b104728f3ca21c. Keep all live runs on dev.
 -->
 
 ---
@@ -654,11 +673,11 @@ Demo. uv run code-setup eval --prompt v1, open the run in MLflow, read predictio
 # The loop in commands
 
 ```sh
-uv run pytest -q                               # offline checks, about 2 s
-uv run code-setup eval --prompt v1             # logs a run; prints errors
+uv run pytest -q                               # offline checks
+uv run code-setup eval --prompt v1             # paid dev run with synthetic notes
 MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q     # known hard cases + dev gate
 uv run code-setup compare <run-v1> <run-v2>    # metric deltas, fixed/broke
-uv run code-setup eval --split test --final    # once, configuration frozen
+# In MLflow, open the recorded final run ec4d3c10aa294f2088b104728f3ca21c
 ```
 
 <div class="box">
@@ -674,7 +693,7 @@ Iterate on dev only. Fix the prompt or extractor, never the scorer or the labels
 # Guardrails and review
 
 - **Plugins and hooks** that block dangerous tool calls, so safety doesn't depend on the agent following instructions
-- **Locked dependencies** and **CI** that runs the same Verify commands
+- **Locked dependencies** and **offline CI** for pull requests and pushes to main
 - **Fresh subagent or a different model** reviews the diff against the acceptance criteria
 - **Read the tests yourself**: check what they assert, not only that they pass
 
@@ -686,14 +705,14 @@ Iterate on dev only. Fix the prompt or extractor, never the scorer or the labels
 
 <p class="eyebrow">Part 8</p>
 
-# A new project with everything in place
+# A Python starter with optional clinical guidance
 
 ---
 
 # Create a project
 
 ```sh
-uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
+uvx copier copy --trust --vcs-ref e0a978e5cb88 gh:NUCATS-D3/agent-project-template cohort-notes
 ```
 
 <div class="cols small">
@@ -704,6 +723,8 @@ uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
 | Azure key set | `use azure AIDA`, OpenCode model |
 | Other tokens | `use secrets tokens HF_TOKEN` |
 | MLflow experiment | `MLFLOW_EXPERIMENT_NAME` |
+| Clinical project? | Owner checklist and clinical skill |
+| Evaluation skills? | Scoring and MLflow guidance |
 | marimo notebook? | `notebooks/explore.py` |
 
 </div>
@@ -716,13 +737,13 @@ uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
 3. `bd init` (its own commit)
 4. `direnv allow`
 
-Later: `uvx copier update --trust --defaults` brings template improvements in.
+Use chapter 8 to update when a newer release is available.
 
 </div>
 </div>
 
 <!--
-Demo. Create cohort-notes with the AIDA key set (clear each pre-filled default with Ctrl-U before typing; type your own name and email); show the questions and the setup output; uv run pytest -q; open opencode and show the AIDA model; bd create a first issue.
+Demo. Use the reviewed template revision from chapter 8. Select clinical guidance and evaluation skills. Show docs/readiness.md and the OpenCode tester and reviewer. Create cohort-notes with the AIDA key set (clear each pre-filled default with Ctrl-U before typing; type your own name and email); show the questions and the setup output; uv run pytest -q; open opencode and show the AIDA model; bd create a first issue.
 -->
 
 ---
@@ -753,7 +774,7 @@ cp .envrc.example .envrc
 direnv allow
 sh scripts/install-hooks.sh
 bd bootstrap
-uv sync && uv run pytest -q
+uv sync --locked && uv run pytest -q
 ```
 
 </div>
@@ -761,7 +782,7 @@ uv sync && uv run pytest -q
 
 ---
 
-# The PHI check on every commit
+# What the pre-commit check covers
 
 ```text
 Possible PHI, secrets, or data files (matched text not shown):
@@ -775,14 +796,14 @@ Commit blocked. Remove the data, or if it is synthetic, add the path to
 <div class="small">
 
 - Finds SSNs, MRNs, dates of birth, phone numbers, patient emails, API keys, and data files (`.csv`, `.parquet`, databases, DICOM)
-- Shows **file, line, and rule, never the value**, so PHI doesn't reach terminal or agent logs
-- **Never `--no-verify`**: CI repeats the check on every file
-- A guardrail, not de-identification: it cannot recognise names or free text
+- Shows **file, line and rule** and omits the matched value. Keep paths free of identifiers.
+- Install the hook in each clone. CI scans tracked files on pull requests and pushes to main.
+- Names and free text can escape detection. Model requests, notebook output and MLflow artifacts need separate review.
 
 </div>
 
 <!--
-Demo. Stage a synthetic CSV and a note with a DOB line, commit, and show the block. Then move the CSV to tests/fixtures/synthetic/, add that path to .sensitive-allow, and commit again: the allow-list matches paths, so this only works under that folder.
+Demo. Stage a synthetic CSV and a note with a DOB line, commit, and show the block. Unstage the note with git restore --staged notes.md. Use git mv to move the staged CSV into tests/fixtures/synthetic/. As the human presenter, allow only its exact synthetic path, stage .sensitive-allow and retry the commit.
 -->
 
 ---
@@ -796,8 +817,8 @@ Demo. Stage a synthetic CSV and a note with a DOB line, commit, and show the blo
 3. Install opencode 2, copy `examples/opencode.json`, and add the secrets deny rules
 4. Install herdr, then `herdr integration install opencode`
 5. Skills: copy `beads` + `land-the-plane`; `npx skills add` `marimo-notebook` and `marimo-pair`
-6. New project: `uvx copier copy --trust gh:NUCATS-D3/agent-project-template x`
+6. Use the pinned Copier command in chapter 8 and select clinical guidance
 7. Start MLflow and run `examples/mlflow_tracking.py`
 8. Take one issue from `bd ready` to "land the plane"
 
-<p class="note">Everything is written up in the book built from github.com/NUCATS-D3/code-setup</p>
+<p class="note"><a href="https://reimagined-adventure-9e6qq5p.pages.github.io/getting-started/">Open the team setup checklist</a></p>

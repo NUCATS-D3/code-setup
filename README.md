@@ -9,6 +9,14 @@ slides embedded:
 
 Pushing changes to `book/` or `slides/` rebuilds and redeploys the site.
 
+## Teaching the clinical workflow
+
+Use synthetic inputs throughout the demos. [Chapter 8](book/chapters/08-template.md)
+covers the optional clinical project setup and human review. The medication
+demo saves raw synthetic notes and model replies to MLflow. Show the existing
+final run from [chapter 7](book/chapters/07-verification.md) and keep live
+evaluations on dev. Allow 85 minutes including questions and transitions.
+
 ## What is in this repo
 
 | Path | What it holds |

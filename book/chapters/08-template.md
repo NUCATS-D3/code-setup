@@ -17,8 +17,12 @@ and the key files) and `gh auth login`, because the template is private.
 
 ```sh
 cd ~/projects
-uvx copier copy --trust gh:NUCATS-D3/agent-project-template cohort-notes
+uvx copier copy --trust --vcs-ref e0a978e5cb88 gh:NUCATS-D3/agent-project-template cohort-notes
 ```
+
+The command pins the revision used for this tutorial. Without `--vcs-ref`,
+Copier normally selects the latest release tag, which may predate the clinical
+options. Review the template and setup tasks before trusting it.
 
 Copier asks a few questions. Press Enter to accept a default. Each default is
 pre-filled as editable text, so to give your own answer clear it first with
@@ -34,6 +38,8 @@ email defaults are the template author's: type your own.
 | Azure key set | `use azure <SET>` in `.envrc`, and the model in `opencode.json` | `AIDA` |
 | Other tokens | `use secrets tokens ...` in `.envrc`; list only what the project needs | `HF_TOKEN` |
 | MLflow experiment | `MLFLOW_EXPERIMENT_NAME` in `.envrc` | `cohort-notes` |
+| Clinical project | Adds the clinical skill, four guidance documents and owner checklist | yes |
+| Evaluation skills | Adds local agent-evaluation and mlflow-tracking skills | yes |
 | marimo notebook | Adds `notebooks/explore.py`, which logs to MLflow on a button press | yes |
 
 `--trust` lets Copier run the setup steps after writing the files. Each step that
@@ -55,14 +61,17 @@ configured"; both are expected. The remote is set when you publish the project.
 cohort-notes/
 ├── .envrc / .envrc.example   use azure AIDA, use secrets tokens HF_TOKEN, MLflow settings; no keys
 ├── opencode.json             {"model": "azure-claude-aida/claude-opus-5-5"}
-├── AGENTS.md, CLAUDE.md      Verify commands and rules for agents, plus two Beads sections
+├── AGENTS.md, CLAUDE.md      agent instructions and Beads integration
 ├── pyproject.toml, uv.lock   uv project; pytest skips tests marked llm unless you pass -m llm
 ├── src/cohort_notes/         your package
-├── tests/                    a smoke test, and a pattern for a real-model quality gate
+├── tests/                    smoke test, offline scoring test and opt-in synthetic model check
+├── CONTRIBUTING.md           issue, independent tests, review and handoff
+├── .opencode/agents/         tester and reviewer
+├── docs/                     optional clinical guidance and readiness.md
 ├── notebooks/explore.py      optional marimo starter
 ├── scripts/                  check_sensitive.py and install-hooks.sh (the PHI check)
 ├── .sensitive-allow          exceptions for the check, for synthetic data only
-├── .agents/skills/           land-the-plane (also linked from .claude/skills) and beads
+├── .agents/skills/           landing, Beads and selected clinical and evaluation skills
 ├── .claude/, .codex/, .cursor/  hooks that bd init adds for those agents
 ├── .beads/                   the issue tracker
 └── .github/workflows/        the PHI check on every file, then the offline tests
@@ -72,13 +81,42 @@ cohort-notes/
 
 ```sh
 cd cohort-notes
-uv run pytest -q                                # 1 passed, 1 deselected (the llm test)
+uv sync --locked
+uv run pytest -q                                # 2 passed, 1 deselected
+opencode debug agents                           # check tester and reviewer
 bd create "Load the synthetic cohort" -t task   # the first issue
 opencode                                        # uses the AIDA model from opencode.json
 ```
 
 `AGENTS.md` is a starting point: add what the project is, its data rules, and
 where things live, as [chapter 3](03-opencode.md) describes.
+
+## Decide how the project may handle data
+
+Select the clinical option when the project will eventually process records.
+It starts with synthetic development. Open `docs/readiness.md` with the project
+owner and assign the decisions below. Keep approvals in the designated
+institutional system and record only shareable references in the project.
+
+| Document | Decision |
+|---|---|
+| `data-handling.md` | Purpose, access, compute, retention and incident reporting |
+| `agent-policy.md` | Approved tools and inputs, provider terms and human responsibilities |
+| `experiment-tracking.md` | Destinations, aggregate metrics, suppression rules and output review |
+| `clinical-validation.md` | Reference standard, validation plan, limitations and clinical sign-off |
+
+Keep real records outside the coding workspace. An authorized operator runs
+reviewed code in approved compute. A qualified human reviews results before
+release. A passing test or completed checklist cannot grant permission.
+
+## Try the workflow
+
+Ask the tester to write an offline regression test from a Beads issue.
+The developer implements the change and the reviewer checks the diff.
+The generated `CONTRIBUTING.md` describes the paid synthetic box-color demo.
+It requires explicit approval, an Azure OpenAI deployment, MLflow and a
+command-scoped `PROJECT_RUN_PAID=1`. Running `-m llm` alone skips it.
+This is a different project from the medication demo in chapter 7.
 
 ## Publish it
 
@@ -102,7 +140,7 @@ cp .envrc.example .envrc && direnv allow   # names the key set; no keys
 sh scripts/install-hooks.sh                # Beads' hooks plus the PHI check
 bd bootstrap                               # the issue database from GitHub
 chmod 700 .beads                           # bd warns when others can read it
-uv sync && uv run pytest -q
+uv sync --locked && uv run pytest -q
 ```
 
 In a clone, `install-hooks.sh` installs Beads' hooks and the check into
@@ -112,7 +150,7 @@ problems only after the push.
 
 ## When the PHI check blocks a commit
 
-Every commit runs `scripts/check_sensitive.py` on the staged files. This is what
+After installation, a normal commit runs `scripts/check_sensitive.py` on the staged files. This is what
 a teammate sees after staging a CSV extract and notes that mention a date of
 birth (synthetic values):
 
@@ -127,7 +165,7 @@ this check for real patient data.
 ```
 
 It reports the file, line, and rule, never the value, so a finding does not
-copy PHI into your terminal history or an agent's log. It looks for SSNs,
+copy PHI into your terminal history or an agent's log from the matched text. Keep identifiers out of paths too. It looks for SSNs,
 medical record numbers, dates of birth, US phone numbers, emails outside allowed
 domains, API keys and private keys, and data files (`.csv`, `.parquet`,
 `.xlsx`, databases, DICOM, HL7, `.env`, and anything over 5 MB). If
@@ -145,22 +183,29 @@ What to do:
   format has one).
 - **Staff emails:** add `email-domain <domain>` to `.sensitive-allow`
   (`northwestern.edu` is there already).
-- **Never** `git commit --no-verify` to get past it. CI runs the same check on
-  every file anyway (`python3 scripts/check_sensitive.py --all`), and the
+- **Never** `git commit --no-verify` to get past it. CI scans tracked files on
+  pull requests and pushes to main (`python3 scripts/check_sensitive.py --all`), and the
   project's `AGENTS.md` tells agents to stop and ask instead.
 
-Patterns cannot recognise patient names or free-text clinical details, so the
+The hook covers staged files. Review model requests, notebook outputs and
+experiment artifacts separately. Patterns cannot recognise patient names or free-text clinical details, so the
 check is a guardrail, not de-identification. Treat a clean result as "nothing
 obvious", not "no PHI".
 
 ## Keep a project up to date
 
-When the template improves (a new rule in the check, a better `AGENTS.md`):
+For a project created from an older tag, run
+`uvx copier update --trust --vcs-ref e0a978e5cb88`
+interactively and choose the option. Review any existing project documentation
+and roles for conflicts. For routine updates, wait until a newer tag includes
+the features you use. To accept defaults for new questions at that point:
 
 ```sh
 git status                  # Copier needs a clean working tree
 uvx copier update --trust --defaults   # merges the new version; --defaults reuses your answers
-git diff                    # review, resolve any conflict markers, then commit
+git diff                    # review and resolve any conflict markers
+uv lock                     # refresh when dependency groups changed
+uv sync --locked && uv run pytest -q
 ```
 
 Where both you and the template changed the same lines, Copier leaves git
@@ -168,7 +213,10 @@ conflict markers. `bd init` appends to `.gitignore` and `AGENTS.md`, so those
 two files are the usual places.
 
 **Demo:** create a project with the AIDA key set, show the questions and the
-setup steps, run `uv run pytest -q`, and open `opencode` to show the AIDA model.
+clinical checklist, run `uv run pytest -q`, and open `opencode` to show the AIDA model.
 Then stage a synthetic CSV and commit: the check blocks it without showing the
-contents. Move it to `tests/fixtures/synthetic/`, add that path to
-`.sensitive-allow`, and commit again to show the synthetic-data route. Finish with `bd create` for a first issue.
+contents. If you also staged a synthetic DOB note, run
+`git restore --staged notes.md` first. Create `tests/fixtures/synthetic/` and
+use `git mv` to move the staged CSV there. As the human presenter, add only
+the exact synthetic file path to
+`.sensitive-allow`, stage that change, and commit again to show the synthetic-data route. Finish with `bd create` for a first issue.

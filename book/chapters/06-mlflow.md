@@ -12,6 +12,17 @@ in a script or marimo notebook logs the run. The agent can inspect results
 through the MLflow Python client, and Beads holds the task and acceptance
 criteria. MLflow holds the evidence from the experiment.
 
+## Choose what to record
+
+The Iris example uses public data. The medication demo records synthetic notes,
+predictions and raw model replies in MLflow. Keep both demos separate from
+clinical jobs. A Git check cannot control what a tracking client sends.
+
+Before a clinical run, agree with the data steward on the tracking destination,
+artifact store, access, retention and permitted aggregates. Review small counts,
+tags, filenames and error messages. Keep records, row-level predictions and model
+traces out of tutorial stores. Review a synthetic run before enabling logging.
+
 ## Start a local tracking server
 
 Run this from the project root in its own terminal or herdr pane:

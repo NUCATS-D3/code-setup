@@ -52,6 +52,11 @@ medication's name, dose, and frequency from short clinical notes. The 24 notes
 in `data/medications_v1.jsonl` are **synthetic**, and each one has a gold label:
 16 are in the dev split and 8 in the test split.
 
+**Keep this demo synthetic.** The extractor sends each note to the configured
+model when using the LLM. The evaluation saves note text, labels, predictions
+and raw replies in MLflow, including partial results on failure. Never substitute
+patient records. See [tracking guidance](06-mlflow.md).
+
 | Piece | What it does |
 |---|---|
 | `normalize.py` | Canonical forms, so `500mg twice a day` equals `500 mg BID` |
@@ -63,7 +68,7 @@ in `data/medications_v1.jsonl` are **synthetic**, and each one has a gold label:
 The tests are in two groups:
 
 ```sh
-uv run pytest -q          # offline, about 2 s: normalizer, scorer, parser, MLflow logging, CLI
+uv run pytest -q          # offline: normalizer, scorer, parser, MLflow logging, CLI
 MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q   # real model: known hard cases and a dev quality gate (strict F1 ≥ 0.9)
 MEDEVAL_PROMPT=v1 MEDEVAL_RUN_PAID=1 uv run pytest -m llm -q   # the same against prompt v1, which fails
 ```
@@ -78,8 +83,9 @@ uv run code-setup compare <run-a> <run-b>
 ```
 
 `eval` prints the run ID, the headline metrics, and the examples that were not
-exactly right. The test split needs `--split test --final`, so nobody tunes on it
-by accident. `code-setup eval` logs to its own experiment, `med-extraction-eval`
+exactly right. Use dev for every live demo. The held-out evaluation below already
+ran once. Show its recorded run in MLflow. The `--final` flag confirms intent
+but does not prevent a repeat. `code-setup eval` logs to its own experiment, `med-extraction-eval`
 (change it with `--experiment`), not to `MLFLOW_EXPERIMENT_NAME`, so open that
 experiment in the MLflow UI.
 
@@ -175,7 +181,7 @@ keep this honest: dev split only, no loosening the scorer, and never lower the g
   low-permission key.
 - **Locked dependencies** (`uv sync --locked`) so "works on my machine" also means
   it works in CI.
-- **CI** runs the same verification commands on every push.
+- **CI** runs the offline suite on pull requests and pushes to main.
 
 ## 5. Independent review
 

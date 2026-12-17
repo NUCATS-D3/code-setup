@@ -15,9 +15,19 @@ what the tool does, why I use it, how to set it up, and a short live demo. The
 | 5 | [marimo](chapters/05-marimo.md) | Reactive Python notebooks stored as plain `.py` files that agents can edit | 5 min |
 | 6 | [MLflow](chapters/06-mlflow.md) | Experiment runs with parameters, metrics, models, and artifacts | 10 min |
 | 7 | [Verification](chapters/07-verification.md) | How to check agent work before you trust it | 10 min |
-| 8 | [Project template](chapters/08-template.md) | A new project with all of the above, plus a PHI and secrets check on every commit | 10 min |
+| 8 | [Project template](chapters/08-template.md) | Python starter, commit checks and optional clinical guidance | 10 min |
 
-How the pieces fit together:
+Allow 70 minutes for the material and 15 for transitions and questions.
+
+## Working with clinical data
+
+Use synthetic examples in a coding workspace separate from clinical storage.
+Give agents code, approved schemas and cleared summaries. An authorized operator
+runs reviewed code where the records reside. The owner confirms the permitted
+purpose, tools and access before processing. Human reviewers decide which
+outputs can leave that environment. See [the clinical option](chapters/08-template.md).
+
+## How the pieces fit together
 
 ```text
 cd into a project ──► direnv loads that project's keys and endpoints
