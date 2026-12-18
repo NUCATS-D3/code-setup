@@ -1,7 +1,7 @@
 // MyST adds the site's base URL to links but not to iframes, so `/deck/...` would point
 // outside a GitHub Pages site served from a subpath. Prefix BASE_URL (set by the deploy
 // workflow when there is one) to root-relative iframe addresses; when BASE_URL is unset,
-// as locally and on this repo's private Pages domain, they are left alone.
+// local previews retain the original paths.
 const baseUrlTransform = {
   name: 'base-url',
   doc: 'Prefix BASE_URL to root-relative iframe addresses.',

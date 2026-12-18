@@ -5,7 +5,7 @@ OpenCode, Beads, marimo, MLflow, verification, and a project template. It is
 published as a [Jupyter Book](https://jupyterbook.org/) with the team tutorial's
 slides embedded:
 
-**https://reimagined-adventure-9e6qq5p.pages.github.io/** (NUCATS-D3 members only)
+[Read the tutorial](https://nucats-d3.github.io/code-setup/) · [Getting started](https://nucats-d3.github.io/code-setup/getting-started/) · [Slides](https://nucats-d3.github.io/code-setup/slides/)
 
 Pushing changes to `book/` or `slides/` rebuilds and redeploys the site.
 
@@ -28,10 +28,26 @@ evaluations on dev. Allow 85 minutes including questions and transitions.
 | `src/code_setup/medeval/`, `tests/` | The eval demo from the Verification chapter (`uv run pytest -q`) |
 | `AGENTS.md` | Instructions for coding agents working in this repo |
 
+## Try the examples
+
+Install Git and [uv](https://docs.astral.sh/uv/). The first sync downloads
+dependencies. The offline tests use synthetic data and need no GitHub login,
+Azure keys or running MLflow server.
+
+```sh
+git clone https://github.com/NUCATS-D3/code-setup.git
+cd code-setup
+uv sync --locked
+uv run pytest -q
+```
+
+To start a separate project, follow [chapter 8](book/chapters/08-template.md)
+using the [public Copier template](https://github.com/NUCATS-D3/agent-project-template/releases/tag/v0.3.0).
+
 ## Working on this repo
 
 ```sh
-gh repo clone NUCATS-D3/code-setup && cd code-setup
+# Optional contributor setup from inside the clone, with Beads installed
 bd bootstrap                              # the issue database
 git config core.hooksPath .beads/hooks    # pre-push runs the offline tests
 uv sync --locked && uv run pytest -q
@@ -57,5 +73,27 @@ builds the whole site into `book/_build/html`, as the deploy workflow
 
 The slides page embeds the deck with a site-root path (`/deck/agent-setup.html`).
 `book/plugins/base-url.mjs` prefixes `BASE_URL` to it when the site is served
-from a subpath; the private Pages site is served from its domain root, so the
-workflow leaves `BASE_URL` unset.
+from a subpath. Run `BASE_URL=/code-setup book/build.sh --html` to reproduce
+the Pages build. Leave `BASE_URL` unset for local previews at the domain root.
+
+## Reuse and credits
+
+The [MIT license](LICENSE) covers original code, configuration, agent
+instructions, skills, synthetic fixtures and code examples, including those
+in the book and slides. The original teaching text, figures and speaker notes
+in `book/` and `slides/` use [CC BY 4.0](LICENSES/CC-BY-4.0.txt).
+
+When adapting the teaching materials, credit Will Thompson and NUCATS D3,
+link to [My agent coding setup](https://github.com/NUCATS-D3/code-setup)
+and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and describe
+your changes. Keep existing credits and license notices with redistributed material.
+
+Third-party files retain their own terms.
+
+- [Beads](https://github.com/gastownhall/beads/tree/v1.3.4) supplied the
+  Beads skill, managed hooks, setup instructions and editor integrations.
+  Keep the [Beads MIT notice](LICENSES/Beads.txt) with those copies.
+- [Rosé Pine for Marp](https://github.com/rainbowflesh/Rose-Pine-For-Marp)
+  came via [marp-community-themes](https://github.com/rnd195/marp-community-themes/blob/fbaf155/themes/rose-pine.css).
+  The CSS header describes local edits. The [theme notice](LICENSES/Marp-theme.txt)
+  covers both sources and appears on the final slide.

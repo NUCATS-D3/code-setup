@@ -11,6 +11,10 @@ whichever key and endpoint the directory loads. Different projects can use
 different Azure resources, quotas, or billing accounts without any changes to
 the agent's configuration.
 
+To try direnv without an Azure account, enable the hook in step 1 and follow
+the fake-key demo at the end of the chapter. `IIL` and `AIDA` are example
+names for local folders. Use your own names consistently across tools.
+
 ## Setup
 
 1. Add the hook to `~/.zshrc` (I have it there behind a guard):

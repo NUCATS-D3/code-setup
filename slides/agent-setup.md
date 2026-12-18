@@ -27,6 +27,7 @@ style: |
   .cols.narrow-left { grid-template-columns: 45fr 55fr; }
   .cols.wide-left { grid-template-columns: 55fr 45fr; }
   .small { font-size: 21px; }
+  section.credits p { font-size: 20px; line-height: 1.35; margin: 0 0 16px; }
   .small pre { font-size: 17px; }
   .note, p.note { font-size: 18px; color: var(--subtle); }
   .box { margin-top: 18px; padding: 10px 18px; border-left: 6px solid var(--foam); background: var(--surface); font-size: 22px; }
@@ -48,6 +49,8 @@ style: |
 # My agent coding setup
 
 Will Thompson · NUCATS D3 · December 2026
+
+<p class="note"><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Original code under MIT · <a href="https://github.com/NUCATS-D3/code-setup#reuse-and-credits">Source and credits</a></p>
 
 <!--
 The full written version is the book built from NUCATS-D3/code-setup. These slides follow it section by section.
@@ -147,7 +150,7 @@ Required for every new or changed `.envrc`.
 
 ---
 
-# Keys in files, `.envrc` names a set
+# Azure example with two local key sets
 
 <div class="cols">
 <div>
@@ -172,7 +175,7 @@ AIDA/
 
 ```sh
 # exports AZURE_OPENAI_API_KEY etc.,
-# from the IIL set only
+# IIL and AIDA are example names
 use azure IIL
 ```
 
@@ -240,7 +243,7 @@ Run herdr **on the server** and attach from your laptop. Agents keep running whi
 
 ```sh
 herdr --remote user@server                  # one-off attach over SSH
-herdr machine add user@server --label aida-mlflow
+herdr machine add user@server --label lab-server
 herdr machine status                        # check without prompting for auth
 ```
 
@@ -248,7 +251,7 @@ herdr machine status                        # check without prompting for auth
 - Agents on the server need their own `.envrc` files there
 
 <!--
-No demo here; the remote demo is on the next slide, in the desktop app. If asked: terminal herdr needs its remote server running first (herdr --remote aida-mlflow --session default).
+No demo here; the remote demo is on the next slide, in the desktop app. If asked: terminal herdr needs its remote server running first (herdr --remote lab-server --session default).
 -->
 
 ---
@@ -270,9 +273,9 @@ No demo here; the remote demo is on the next slide, in the desktop app. If asked
 **If it needs a password, host key, or install**
 
 ```sh
-hc machine add aida-mlflow
+hc machine add lab-server
 hc machine ls          # "connected"
-hc machine login aida-mlflow
+hc machine login lab-server
 ```
 
 <div class="box">
@@ -287,7 +290,7 @@ The app runs on herdr-core (`hc`), with its own machine list and probably its ow
 </div>
 
 <!--
-Demo. In the Herdr app, open a workspace on aida-mlflow, start opencode in a project there, show its status in the sidebar next to local agents, close and reopen the app: the remote agent is still running. Before the talk, connect the VPN and check hc machine ls shows "connected"; without it, connecting times out after about 10 s. Fallback: show the steps on a local workspace.
+Demo. In the Herdr app, open a workspace on lab-server, start opencode in a project there, show its status in the sidebar next to local agents, close and reopen the app: the remote agent is still running. Use your own SSH alias in place of lab-server. Connect to a VPN if required and check that hc machine ls shows "connected". Fallback: show the steps on a local workspace.
 The app's install is curl -fsSL https://releases.herdr.dev/app/install.sh | sh
 -->
 
@@ -712,15 +715,16 @@ Iterate on dev only. Fix the prompt or extractor, never the scorer or the labels
 # Create a project
 
 ```sh
-uvx copier copy --trust --vcs-ref e0a978e5cb88 gh:NUCATS-D3/agent-project-template cohort-notes
+uvx copier copy --trust --defaults --vcs-ref v0.3.0 \
+  https://github.com/NUCATS-D3/agent-project-template.git cohort-notes
 ```
 
 <div class="cols small">
 <div>
 
-| It asks | It sets |
+| Optional settings | Effect |
 |---|---|
-| Azure key set | `use azure AIDA`, OpenCode model |
+| Azure key set | Off by default |
 | Other tokens | `use secrets tokens HF_TOKEN` |
 | MLflow experiment | `MLFLOW_EXPERIMENT_NAME` |
 | Clinical project? | Owner checklist and clinical skill |
@@ -737,18 +741,18 @@ uvx copier copy --trust --vcs-ref e0a978e5cb88 gh:NUCATS-D3/agent-project-templa
 3. `bd init` (its own commit)
 4. `direnv allow`
 
-Use chapter 8 to update when a newer release is available.
+Omit `--defaults` to choose options. No sign-in needed.
 
 </div>
 </div>
 
 <!--
-Demo. Use the reviewed template revision from chapter 8. Select clinical guidance and evaluation skills. Show docs/readiness.md and the OpenCode tester and reviewer. Create cohort-notes with the AIDA key set (clear each pre-filled default with Ctrl-U before typing; type your own name and email); show the questions and the setup output; uv run pytest -q; open opencode and show the AIDA model; bd create a first issue.
+Demo. Review the setup tasks first. Add -d clinical_project=true before the URL to include the clinical checklist. Keep Azure at none. Enter cohort-notes, show docs/readiness.md and the local role skills, run uv sync --locked and uv run pytest -q, then create a Beads issue.
 -->
 
 ---
 
-# Publish, and teammates join
+# Optional private sharing on GitHub
 
 <div class="cols">
 <div>
@@ -756,7 +760,8 @@ Demo. Use the reviewed template revision from chapter 8. Select clinical guidanc
 **You**
 
 ```sh
-gh repo create NUCATS-D3/cohort-notes \
+gh auth login
+gh repo create cohort-notes \
   --private --source . --push
 bd dolt push --yes   # first time
 git push
@@ -765,10 +770,11 @@ git push
 </div>
 <div>
 
-**Each teammate**
+**Each teammate** (replace `OWNER`)
 
 ```sh
-gh repo clone NUCATS-D3/cohort-notes
+gh auth login
+gh repo clone OWNER/cohort-notes
 cd cohort-notes
 cp .envrc.example .envrc
 direnv allow
@@ -812,13 +818,28 @@ Demo. Stage a synthetic CSV and a note with a DOB line, commit, and show the blo
 
 # Getting started
 
-1. `brew install direnv uv beads gh node`; `gh auth login`; clone the repo
-2. Keys in `~/.config/secrets/`, helpers in `~/.config/direnv/lib/`, `use azure` in `.envrc`
-3. Install opencode 2, copy `examples/opencode.json`, and add the secrets deny rules
-4. Install herdr, then `herdr integration install opencode`
-5. Skills: copy `beads` + `land-the-plane`; `npx skills add` `marimo-notebook` and `marimo-pair`
-6. Use the pinned Copier command in chapter 8 and select clinical guidance
-7. Start MLflow and run `examples/mlflow_tracking.py`
-8. Take one issue from `bd ready` to "land the plane"
+1. Install Git and uv. Clone the examples over HTTPS.
+2. Run `uv sync --locked` and `uv run pytest -q`.
+3. Try the direnv demo with fake keys or run MLflow locally.
+4. Install Python 3, Beads and direnv for the project template.
+5. Use the v0.3.0 command in chapter 8. Keep Azure off for local work.
+6. Run the new project's tests and check `bd ready`.
+7. Add a model provider or a private GitHub remote only when needed.
 
-<p class="note"><a href="https://reimagined-adventure-9e6qq5p.pages.github.io/getting-started/">Open the team setup checklist</a></p>
+<p class="note"><a href="https://nucats-d3.github.io/code-setup/getting-started/">Open the setup checklist</a></p>
+
+---
+
+<!-- _class: credits -->
+
+# Slide theme credits
+
+[Rosé Pine for Marp](https://github.com/rainbowflesh/Rose-Pine-For-Marp) by rainbowflesh, via [marp-community-themes](https://github.com/rnd195/marp-community-themes). We removed two unused CSS imports.
+
+Copyright (c) 2023 Rosé Pine For Marp · Copyright (c) 2022 rnd195
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

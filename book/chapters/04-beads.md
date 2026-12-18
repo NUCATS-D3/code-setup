@@ -47,10 +47,10 @@ The first time, `bd dolt push` without `--yes` refuses: it asks for consent
 before publishing the whole issue history to the remote it derived from `origin`.
 Adopting the remote commits `sync.remote` to `.beads/config.yaml`, which is why
 a `git push` follows. After that, plain `bd dolt push` (or `bd sync`) works.
-Teammates then set up with:
+Teammates with access can clone the project. Replace `OWNER` and `REPO` with the GitHub owner and repository name.
 
 ```sh
-git clone https://github.com/NUCATS-D3/<repo>.git && cd <repo>
+git clone https://github.com/OWNER/REPO.git && cd REPO
 bd bootstrap    # clones the issue database from refs/dolt/data
 git config core.hooksPath .beads/hooks   # turn on the repo's git hooks
 ```

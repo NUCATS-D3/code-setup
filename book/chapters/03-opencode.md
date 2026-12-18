@@ -3,7 +3,9 @@ title: '3. OpenCode'
 ---
 
 **What it is.** A terminal coding agent that works with many model providers. I
-point it at Claude and GPT models hosted on our Azure AI Foundry resource.
+use Claude and GPT models hosted on Azure AI Foundry. The examples use
+`IIL` and `AIDA` as local key-set names. Configure a provider you can access
+and check its pricing before running an agent.
 
 ## Files
 

@@ -46,6 +46,9 @@ Run plugin actions from the herdr command palette. For the browser, run
 
 ## Remote access
 
+The remote examples use `lab-server` as a sample SSH alias. Substitute your
+own host, or stay in a local workspace if you have no server.
+
 The setup I recommend for heavy jobs or data that must stay on a server: run herdr
 **on the server**, and attach to it from your laptop over SSH. Agents keep running
 when your laptop sleeps or the VPN drops.
@@ -53,18 +56,18 @@ when your laptop sleeps or the VPN drops.
 ```sh
 # One-off attach (uses your ~/.ssh/config host aliases)
 herdr --remote user@server
-herdr --remote aida-mlflow --session main
+herdr --remote lab-server --session main
 
 # Or save the machine so it appears in the sidebar
-herdr machine add user@server --label aida-mlflow
+herdr machine add user@server --label lab-server
 herdr machine list
 herdr machine status          # check without prompting for auth
-herdr machine reconnect aida-mlflow
+herdr machine reconnect lab-server
 ```
 
 `herdr machine add` installs or prepares the herdr server on the remote host. If
 `herdr machine status` reports that the remote Herdr server "is stopped or
-incompatible", start it once with `herdr --remote aida-mlflow --session default`.
+incompatible", start it once with `herdr --remote lab-server --session default`.
 Tips:
 
 - Put the host in `~/.ssh/config` with `ControlMaster auto` / `ControlPersist 10m`
@@ -98,9 +101,9 @@ If the machine needs a password or MFA code, a new host key, or herdr-core
 installed, the app shows a command to run in a terminal instead:
 
 ```sh
-hc machine add aida-mlflow            # or user@server; --name sets the sidebar label
+hc machine add lab-server            # or user@server; --name sets the sidebar label
 hc machine ls                         # should show "connected"
-hc machine login aida-mlflow          # when it asks you to log in again
+hc machine login lab-server          # when it asks you to log in again
 ```
 
 Things to know:
@@ -165,7 +168,6 @@ installing or rotating keys, run `opencode service restart`, or Azure answers
 `opencode` in a project there, and show its status in the sidebar next to your
 local agents. Close the app and reopen it: the remote agent is still running.
 
-Before presenting, connect the VPN and run `hc machine ls`: each server should
-show "connected". Without the VPN, connecting takes about 10 seconds and then
-times out. If a server is unreachable on the day, show the same steps on your
-laptop's local workspace instead.
+Before presenting, connect to a VPN if your server requires it. Run
+`hc machine ls` and check that each server shows "connected". If a server is
+unreachable, show the same steps in a local workspace.

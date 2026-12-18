@@ -2,13 +2,22 @@
 title: Getting started checklist
 ---
 
-- [ ] Install the prerequisites (on the [home page](index.md)), get access to the repo, `gh auth login`, and clone it; add the direnv hook to `~/.zshrc`
-- [ ] Put your Azure keys in `~/.config/secrets/azure/<SET>/` (one file per value) and other tokens in `~/.config/secrets/tokens.env` (all mode 600), install `examples/direnv-lib/*.sh` in `~/.config/direnv/lib/`, and add `use azure <SET>` and `use secrets tokens ...` to `~/projects/.envrc`; run `direnv allow`
-- [ ] Install opencode (prerequisites); copy [`examples/opencode.json`](https://github.com/NUCATS-D3/code-setup/blob/main/examples/opencode.json) to `~/.config/opencode/`, change the resource URLs and model names to your deployments, and add the secrets deny rules ([chapter 7](chapters/07-verification.md)). Its providers already read the key files with `{file:...}` ([chapter 3](chapters/03-opencode.md))
-- [ ] Install herdr (prerequisites); run `herdr integration install opencode`
-- [ ] Install skills into `~/.agents/skills/`: for projects without local skills, copy this repo's `.agents/skills/beads` and `.agents/skills/land-the-plane`. For notebooks run `npx skills add marimo-team/skills --skill marimo-notebook -g` and `npx skills add marimo-team/marimo-pair --skill marimo-pair -g` ([chapter 5](chapters/05-marimo.md)'s demo needs `marimo-pair`)
-- [ ] Create a project from the template ([chapter 8](chapters/08-template.md)): `uvx copier copy --trust --vcs-ref e0a978e5cb88 gh:NUCATS-D3/agent-project-template <name>`, then publish it with `gh repo create`, `bd dolt push --yes`, and `git push`. For an existing project, run `bd init` and add a **Verify** section to its `AGENTS.md` instead
-- [ ] For a clinical project select clinical guidance, open `docs/readiness.md` and identify the human owner. Use synthetic inputs during setup. Confirm approved compute, agent scope, tracking and human review before clinical work.
-- [ ] Verify the generated OpenCode roles with `opencode debug agents` and run `uv sync --locked && uv run pytest -q`.
-- [ ] Start the local MLflow server ([chapter 6](chapters/06-mlflow.md)), set the tracking URI, and run `examples/mlflow_tracking.py`
-- [ ] Try one issue from start to finish: `bd ready`, agent implements, show the test output, "land the plane"
+## Start locally
+
+- [ ] Follow the [clone and test instructions](index.md#run-the-examples-locally). Install dependencies once, then run `uv run pytest -q` from the clone.
+- [ ] For the [direnv demo](chapters/01-direnv.md), enable the shell hook and follow `examples/direnv-demo/README.md`. The fixture uses fake keys.
+- [ ] Try [Beads](chapters/04-beads.md) with `examples/beads-demo/` or run the [MLflow example](chapters/06-mlflow.md) against a local tracking server.
+
+## Create a project
+
+- [ ] Install Git, Python 3, uv, Beads and direnv. Set your Git name and email. Follow [chapter 8](chapters/08-template.md) to create a local project from the public v0.3.0 release. Keep the defaults to work without Azure.
+- [ ] Run `uv sync --locked`, `uv run pytest -q` and `bd ready` in the new directory. Check the skills in `.agents/skills/`. The default project includes the [marimo skills](chapters/05-marimo.md).
+- [ ] For clinical work, enable clinical guidance at creation time. Review `docs/readiness.md` with the owner. Keep development synthetic and confirm approved compute, agent scope, tracking and human review before handling records.
+
+## Add services when you need them
+
+- [ ] For Azure, follow [chapter 1](chapters/01-direnv.md) to set up your own key files and direnv helpers. The example key sets `IIL` and `AIDA` refer to local configurations.
+- [ ] For [OpenCode](chapters/03-opencode.md), configure your provider. If using `examples/opencode.json`, replace the example URLs, file paths and deployment names. Review [agent permissions](chapters/07-verification.md) and check the generated roles with `opencode debug agents`.
+- [ ] For [herdr](chapters/02-herdr.md), run `herdr integration install opencode`. You can use a local workspace without SSH.
+- [ ] Try one issue from `bd ready` through testing and review. Keep changes local unless you intend to publish. In this setup, invoking `land-the-plane` authorizes a commit, push and issue sync.
+- [ ] To collaborate, sign in with GitHub CLI and follow [chapter 8](chapters/08-template.md#share-a-private-project) to publish the project privately and share its Beads history.

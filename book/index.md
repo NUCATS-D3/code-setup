@@ -44,27 +44,48 @@ opencode ──► reads ~/.config/opencode/AGENTS.md, skills in ~/.agents/skill
         └──► tests, acceptance suite, review       (evidence that the work is correct)
 ```
 
-## Prerequisites
+## Run the examples locally
 
-macOS with Homebrew; Linux works the same way through its package manager:
-
-```sh
-brew install direnv uv beads gh node   # beads installs `bd`; node provides `npx` for skills
-curl -fsSL https://opencode.ai/v2/install | bash   # OpenCode 2; the /install script without v2 installs OpenCode 1
-curl -fsSL https://herdr.dev/install.sh | sh       # herdr, into ~/.local/bin
-```
-
-The two `curl` lines run a script from the internet with your
-account's rights. Open each URL and read the script before you run it the
-first time.
-
-The [code-setup repository](https://github.com/NUCATS-D3/code-setup) holds the
-examples this book refers to. It is private to the NUCATS-D3 GitHub
-organization. Ask for access, then sign in once and clone it:
+Install Git and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+On macOS with Homebrew, run `brew install git uv`. From a directory where you
+keep projects, clone the examples and run their offline tests.
 
 ```sh
-gh auth login
-gh repo clone NUCATS-D3/code-setup ~/projects/code-setup
+git clone https://github.com/NUCATS-D3/code-setup.git
+cd code-setup
+uv sync --locked
+uv run pytest -q
 ```
 
-When you are set up, work through the [getting started checklist](getting-started.md).
+The first sync downloads dependencies. You can run the tests without signing
+in to GitHub, starting a tracking server or paying for model calls.
+To create a new Python project instead, go straight to
+[chapter 8](chapters/08-template.md).
+
+## Optional tools
+
+For the full walkthrough on macOS, install the tools below. On Linux, use
+your package manager or the upstream instructions. Review the two installer
+scripts before running them. They execute with your account's permissions.
+
+```sh
+brew install direnv beads gh node
+curl -fsSL https://opencode.ai/v2/install | bash
+curl -fsSL https://herdr.dev/install.sh | sh
+```
+
+Beads provides `bd`, and Node provides `npx`. GitHub CLI sign-in is only
+needed for steps that use your account, such as publishing a private project.
+OpenCode requires a configured model provider. The Azure examples assume you
+have your own deployment and permission to use it.
+
+Choose the demos you want in the [getting started checklist](getting-started.md).
+
+## Reusing this tutorial
+
+You can share and adapt the original text and figures under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit Will Thompson
+and NUCATS D3, link to [My agent coding setup](https://github.com/NUCATS-D3/code-setup)
+and the license, and say what you changed. Original code examples use MIT.
+See [reuse and credits](https://github.com/NUCATS-D3/code-setup#reuse-and-credits)
+for third-party notices.
