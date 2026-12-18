@@ -83,6 +83,61 @@ bd sync                           # pull, check for conflicts, push the issue da
 
 For agents: `bd prime` prints compact workflow context at the start of a session.
 
+## Explore issues with Beads Viewer
+
+Use [Beads Viewer](https://github.com/Dicklesworthstone/beads_viewer) (`bv`)
+to see which tasks are ready and what a blocker is holding up. It is an
+optional terminal app. Install it once with Homebrew on macOS or Linux.
+
+```sh
+brew install beads_viewer
+bv --version
+```
+
+For other platforms, see the [installation guide](https://github.com/Dicklesworthstone/beads_viewer#installation).
+From the root of a project where you've run `bd init` or `bd bootstrap`, run
+`bv` in your terminal. Try these keys from the issue list.
+
+| Key | Action |
+|---|---|
+| `j` / `k` | Move down or up |
+| `Enter` | Read the selected issue |
+| `r` | Filter to ready work |
+| `b` | Open the board grouped by status |
+| `g` | Explore the dependency graph |
+| `?` | Show shortcuts for the current view |
+| `Esc` | Go back or clear the filter |
+| `q` | Quit from the list |
+
+**Try it in the [demo project](https://github.com/NUCATS-D3/code-setup/tree/main/examples/beads-demo).**
+Press `g` to see why the monthly chart (`demo-1.2`) waits for the data
+loader (`demo-1.1`). Press `Esc`, then `r`. After you close the loader with
+`bd` in the demo, reopen `bv` and press `r` again. The chart is now ready.
+
+**Keep the snapshot local.** With `bv` 0.30.0 and `bd` 1.4.0, the viewer
+automatically refreshes `.beads/issues.jsonl` from Dolt when it opens.
+The file can contain issue text. If it appears in `git status` as untracked,
+exclude it in this clone by running the following command once.
+
+```sh
+printf '\n/.beads/issues.jsonl\n' >> "$(git rev-parse --git-path info/exclude)"
+```
+
+If the view is stale, run `bd export -o .beads/issues.jsonl` in another
+terminal in the same project, then press `Ctrl-R` in the viewer.
+Continue using `bd` to update and sync issues.
+
+For scripts and coding agents, use the JSON commands so the terminal
+doesn't wait for keyboard input.
+
+```sh
+bv --robot-next            # one suggested issue
+bv --robot-triage --brief  # ranked suggestions and blockers
+```
+
+Check the suggestion with `bd show <id>` before claiming it. A ready issue
+can still require a human decision.
+
 ## How I use it
 
 - I write **epics** with clear acceptance criteria. Agents pick up `bd ready`

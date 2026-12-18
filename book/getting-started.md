@@ -7,6 +7,7 @@ title: Getting started checklist
 - [ ] Follow the [clone and test instructions](index.md#run-the-examples-locally). Install dependencies once, then run `uv run pytest -q` from the clone.
 - [ ] For the [direnv demo](chapters/01-direnv.md), enable the shell hook and follow `examples/direnv-demo/README.md`. The fixture uses fake keys.
 - [ ] Try [Beads](chapters/04-beads.md) with `examples/beads-demo/` or run the [MLflow example](chapters/06-mlflow.md) against a local tracking server.
+- [ ] Optional [Beads Viewer](chapters/04-beads.md#explore-issues-with-beads-viewer) demo. Run `brew install beads_viewer`, then `bv` in the demo repo. Press `g` to explore dependencies.
 
 ## Create a project
 

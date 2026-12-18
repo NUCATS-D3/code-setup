@@ -456,6 +456,28 @@ Agents run `bd prime` at the start of a session to load the workflow.
 
 ---
 
+# Beads Viewer (`bv`)
+
+```sh
+brew install beads_viewer    # once, with Homebrew
+bv                           # in a Beads project
+```
+
+| From the issue list | Keys |
+|---|---|
+| Move and inspect | `j` / `k`, then `Enter` |
+| See ready work | `r` |
+| Open the board or dependency graph | `b` or `g` |
+| Help, back, quit | `?`, `Esc`, `q` |
+
+For agents, `bv --robot-next` returns one suggestion as JSON.
+
+<!--
+In the scratch repo from examples/beads-demo, press g to trace the loader, chart and summary. Press Esc, then r. Quit before running the bd commands on the next slide. After closing demo-1.1, reopen bv and press r to show demo-1.2. Keep the generated JSONL snapshot out of Git.
+-->
+
+---
+
 # How I use it
 
 - **Epics** with clear acceptance criteria

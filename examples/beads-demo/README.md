@@ -22,6 +22,20 @@ cd "${TMPDIR:-/tmp}/beads-demo"
 The script only deletes a folder it created itself (it leaves a marker file).
 Pass a different folder as the first argument if you like.
 
+## Optional Beads Viewer walkthrough
+
+Install [Beads Viewer](https://github.com/Dicklesworthstone/beads_viewer)
+with `brew install beads_viewer`. From the scratch repo, run `bv`.
+
+1. Press `g` to trace the chain from loading visits to charting them and writing the summary.
+2. Press `Esc`, then `r`. The loader is ready. The chart is waiting.
+3. Press `Esc` to clear the filter, then `q` to quit. Run the script below through the `bd close` step.
+4. Reopen `bv` and press `r`. Find the newly ready chart, `demo-1.2`. Press `Esc`, then `b` to see the closed loader on the board.
+
+For a quick comparison, run `bv --robot-next` before and after closing the
+loader. With `bv` 0.30.0 the suggestion changes from `demo-1.1` to `demo-1.2`.
+Keep the viewer's `.beads/issues.jsonl` snapshot in the scratch repo.
+
 ## Script
 
 ```sh
