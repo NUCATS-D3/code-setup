@@ -16,6 +16,7 @@ project:
       children:
         - file: chapters/01-direnv.md
         - file: chapters/02-herdr.md
+        - file: chapters/02-orca.md
         - file: chapters/03-opencode.md
         - file: chapters/04-beads.md
         - file: chapters/05-marimo.md

@@ -9,7 +9,7 @@ what the tool does, why I use it, how to set it up, and a short live demo. The
 | # | Topic | What it gives you | ~Time |
 |---|---|---|---|
 | 1 | [direnv](chapters/01-direnv.md) | API keys and settings that load per project directory | 5 min |
-| 2 | [herdr](chapters/02-herdr.md) | One terminal workspace for many agents, on your laptop or a remote server | 10 min |
+| 2 | [herdr](chapters/02-herdr.md) or [Orca](chapters/02-orca.md) | Reconnect to a session or give each task its own Git checkout | 10 min |
 | 3 | [OpenCode](chapters/03-opencode.md) | The coding agent: models, global instructions, skills, plugins | 10 min |
 | 4 | [Beads (`bd`)](chapters/04-beads.md) | An issue tracker that agents use and that lasts between sessions | 10 min |
 | 5 | [marimo](chapters/05-marimo.md) | Reactive Python notebooks stored as plain `.py` files that agents can edit | 5 min |
@@ -17,7 +17,7 @@ what the tool does, why I use it, how to set it up, and a short live demo. The
 | 7 | [Verification](chapters/07-verification.md) | How to check agent work before you trust it | 10 min |
 | 8 | [Project template](chapters/08-template.md) | Python starter, commit checks and optional clinical guidance | 10 min |
 
-Allow 70 minutes for the material and 15 for transitions and questions.
+Choose one workspace demo for part 2. Allow 70 minutes for the material and 15 for transitions and questions.
 
 ## Working with clinical data
 
@@ -33,7 +33,7 @@ outputs can leave that environment. See [the clinical option](chapters/08-templa
 cd into a project ──► direnv loads that project's keys and endpoints
         │
         ▼
-herdr (local, or over SSH with --remote) ──► one pane per agent, status in the sidebar
+herdr ──► persistent terminals    OR    Orca ──► separate Git worktrees
         │
         ▼
 opencode ──► reads ~/.config/opencode/AGENTS.md, skills in ~/.agents/skills, project AGENTS.md
@@ -71,8 +71,12 @@ scripts before running them. They execute with your account's permissions.
 ```sh
 brew install direnv beads gh node
 curl -fsSL https://opencode.ai/v2/install | bash
+
+# Only for the herdr track
 curl -fsSL https://herdr.dev/install.sh | sh
 ```
+
+For the [Orca track](chapters/02-orca.md), install [Orca](https://github.com/stablyai/orca) and open the desktop app.
 
 Beads provides `bd`, and Node provides `npx`. GitHub CLI sign-in is only
 needed for steps that use your account, such as publishing a private project.

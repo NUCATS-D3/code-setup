@@ -63,7 +63,7 @@ The full written version is the book built from NUCATS-D3/code-setup. These slid
 | Topic | What it gives you | Time |
 |---|---|---|
 | direnv | Keys and settings that load per project | 5 min |
-| herdr | One workspace for many agents, local or remote | 10 min |
+| herdr or Orca | Persistent sessions or a Git checkout per task | 10 min |
 | OpenCode | The agent: models, instructions, skills, plugins | 10 min |
 | Beads | An issue tracker that agents use and that lasts | 10 min |
 | marimo | Reactive notebooks stored as plain `.py` files | 5 min |
@@ -81,7 +81,7 @@ The full written version is the book built from NUCATS-D3/code-setup. These slid
 cd into a project ──► direnv loads that project's keys and endpoints
         │
         ▼
-herdr (local, or over SSH with --remote) ──► one pane per agent
+herdr ──► persistent terminals    OR    Orca ──► separate Git worktrees
         │
         ▼
 opencode ──► global AGENTS.md, skills, project AGENTS.md
@@ -202,14 +202,26 @@ Demo. examples/direnv-demo (fake keys only; script in its README). cd into the p
 ---
 
 <!-- _class: lead -->
-<!-- header: 'Part 2 · herdr' -->
+<!-- header: 'Part 2 · Workspaces' -->
 <!-- _header: '' -->
 
 <p class="eyebrow">Part 2</p>
 
-# herdr: a terminal workspace for agents
+# Choose a workspace
+
+| Track | What to show |
+|---|---|
+| **2A · herdr** | Reconnect to an agent running in a terminal on a server |
+| **2B · Orca** | Compare the same file in two independent Git checkouts |
+
+<!--
+Choose one ten-minute demo. For Orca skip to “Orca and Git worktrees”.
+Both tracks continue with Part 3, OpenCode.
+-->
 
 ---
+
+<!-- header: 'Part 2A · herdr' -->
 
 # What herdr does
 
@@ -234,6 +246,7 @@ herdr integration status             # check after every herdr update
 | `herdr-file-viewer` | A git-aware file viewer in a split pane |
 | `vscode-herdr-cockpit` | Opens the workspace in VS Code, Cursor, or Positron to review diffs |
 | `dbx` | Browse and query PostgreSQL, SQLite, and DuckDB |
+| `herdr-marimo` | Pair with a live notebook using `marimo-plugin --pair` (NUCATS-D3 only) |
 
 ---
 
@@ -291,7 +304,56 @@ The app runs on herdr-core (`hc`), with its own machine list and probably its ow
 
 <!--
 Demo. In the Herdr app, open a workspace on lab-server, start opencode in a project there, show its status in the sidebar next to local agents, close and reopen the app: the remote agent is still running. Use your own SSH alias in place of lab-server. Connect to a VPN if required and check that hc machine ls shows "connected". Fallback: show the steps on a local workspace.
+After the demo skip the Orca slides and go to Part 3, OpenCode.
 The app's install is curl -fsSL https://releases.herdr.dev/app/install.sh | sh
+-->
+
+---
+
+<!-- header: 'Part 2B · Orca' -->
+
+# Orca and Git worktrees
+
+- Keep your original checkout open for review
+- Give the agent a second directory and branch for its edits
+- Each workspace groups its terminals, agent sessions and browser tabs
+
+```sh
+# From the tutorial clone in an Orca terminal
+orca repo add --path "$PWD"    # once per project
+orca worktree create --repo "path:$PWD" --name notebook-demo --no-parent --activate
+```
+
+<!--
+Start Orca before the talk. Skip repo add if already registered. Use a fresh worktree name on repeat runs.
+On Linux outside Orca use orca-ide. If creation is unavailable, show git worktree list in a prepared clone.
+-->
+
+---
+
+# Which checkout is the agent editing?
+
+In the new workspace, check the path and branch.
+
+```sh
+orca worktree current
+git worktree list
+git status -sb
+```
+
+Save a sentence in `README.md`. Compare both terminals.
+
+```sh
+git diff -- README.md
+```
+
+Only the new checkout should show the sentence.
+
+<!--
+Undo the sentence and save. Check the diff again. The two directories share history.
+Ignored files such as .envrc and .venv may be absent. Use uv sync --locked for the offline examples.
+If configured, open opencode here and ask for the branch and a read-only explanation of the clinic picker.
+For chapter 5, the optional NUCATS-D3 plugin adds “marimo: Open notebook” to Orca's command palette.
 -->
 
 ---
@@ -660,7 +722,7 @@ The agent should never have to guess how to test.
 
 - "Run the tests and **show me the output**"
 - Bug fixes: **write a failing test first**, show it fail, then show it pass
-- UI: screenshot in `herdr-web-browser`, then check the console and network
+- UI: capture the page in herdr or Orca and check the console and network
 - Data and ML: **every reported metric cites an MLflow run ID**; the test split is used once
 
 ---

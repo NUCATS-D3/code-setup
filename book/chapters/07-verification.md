@@ -39,8 +39,8 @@ uv run --no-sync python tools/acceptance.py --require-all
 - "Run the tests and show me the output", not "did the tests pass?".
 - For a bug fix: **write a failing test first**, show that it fails, then fix the bug
   and show that it passes. A test that never failed may not test anything.
-- For UI work: the agent opens the page in `herdr-web-browser`, takes a screenshot,
-  and checks the console and network for errors.
+- For UI work: use `herdr-web-browser` or the Orca workspace browser. Take a
+  screenshot and check the console and network for errors.
 - For data or ML work: every reported metric must cite an MLflow run ID
   ([chapter 6](06-mlflow.md)), and the test split is used once.
 

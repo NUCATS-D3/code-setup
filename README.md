@@ -1,7 +1,7 @@
 # My agent coding setup
 
-A walkthrough of the tools I use to work with coding agents: direnv, herdr,
-OpenCode, Beads, marimo, MLflow, verification, and a project template. It is
+A walkthrough of the tools I use to work with coding agents: direnv,
+[herdr](book/chapters/02-herdr.md) or [Orca](book/chapters/02-orca.md), OpenCode, Beads, marimo, MLflow, verification, and a project template. It is
 published as a [Jupyter Book](https://jupyterbook.org/) with the team tutorial's
 slides embedded:
 

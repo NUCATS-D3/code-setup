@@ -51,3 +51,8 @@ Since marimo 0.26 the pairing tools ship with the CLI (`marimo pair list`,
 `marimo pair execute`); the skill's `execute-code.sh` still works but prints a
 deprecation warning. The agent's edits are saved into the `.py` file, so run
 `git checkout examples/demo_notebook.py` to reset the demo.
+
+NUCATS-D3 members can open the demo with the marimo plugin for
+[herdr](02-herdr.md#the-marimo-plugin) or [Orca](02-orca.md#optional-marimo-plugin).
+Run `marimo-plugin --pair` from the directory where you launched the editor.
+The plugin keeps token authentication enabled.

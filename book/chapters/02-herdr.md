@@ -1,6 +1,9 @@
 ---
-title: '2. herdr: a terminal workspace for agents'
+title: '2A. herdr: a terminal workspace for agents'
 ---
+
+Choose this track for persistent terminal sessions. For separate Git checkouts,
+follow [the Orca track](02-orca.md). Either route leads to [OpenCode](03-opencode.md).
 
 **What it does.** herdr is a persistent terminal multiplexer (similar to tmux)
 built for running coding agents. It gives you workspaces, tabs, and panes, and its
@@ -40,9 +43,56 @@ update herdr; the hooks fall out of date when herdr updates.
 | `herdr-file-viewer` | A git-aware, read-only file viewer in a split pane |
 | `vscode-herdr-cockpit` | Opens the current workspace in VS Code, Cursor, or Positron for reviewing diffs |
 | `dbx` (my own) | Browse and query PostgreSQL, SQLite, and DuckDB from herdr |
+| `herdr-marimo` (ours) | Lets an agent pair with a live marimo notebook |
 
 Run plugin actions from the herdr command palette. For the browser, run
 **"Browser: set up agents"** once so the agents know to use it.
+
+### The marimo plugin
+
+[`NUCATS-D3/marimo-plugin`](https://github.com/NUCATS-D3/marimo-plugin) is
+private to the NUCATS-D3 GitHub organization. Ask for access if the link
+doesn't open. The plugin runs a token-protected editor on `127.0.0.1`.
+It requires uv. The optional `herdr-web-browser` plugin lets you work inside
+herdr Desktop. Without it, the editor opens in your system browser.
+
+Install it once from a clone, and keep the clone in place, because the launchers
+point to it:
+
+```sh
+git clone https://github.com/NUCATS-D3/marimo-plugin.git
+cd marimo-plugin
+herdr plugin link "$PWD" --enabled
+uv run --frozen python -m marimo_plugin.install   # menu entry and shortcuts
+uv tool install --editable .                      # puts marimo-plugin on PATH
+```
+
+If terminal herdr is already running, run `herdr server reload-config` once.
+Then switch to your project directory.
+
+- **Desktop app.** Press **Cmd+Shift+M** on macOS or **Ctrl+Shift+M** on Linux
+  to browse the current folder. With `herdr-web-browser`, the browser opens
+  to the right of your shell. **+ → marimo** opens a new tab by default.
+  The plugin README explains how to enable `--split-menu` for that menu.
+- **Terminal herdr.** Press and release the prefix (default **Ctrl+B**), then
+  press **m**. Keep the terminal split open while you edit in your system
+  browser. Press **Ctrl+C** in the split to stop the server.
+
+Open a saved notebook and run its cells. Start the agent in the directory
+where you launched the editor. Run `marimo-plugin --pair` to identify the
+notebook without entering a URL or token. Add `--cells` to read its cells.
+
+In `examples/demo_notebook.py` from [chapter 5](05-marimo.md), the agent can
+count the rows for the selected clinics in the live kernel.
+
+```sh
+marimo-plugin --pair -c 'print(selected.height)'
+```
+
+Reopening the same notebook from the same directory and environment reuses
+the running editor. Save before closing the Desktop pane. Closing it stops
+the server and clears live variables. The plugin README covers session
+management (`marimo-plugin --sessions`), chat (`--chat`) and remote machines.
 
 ## Remote access
 
