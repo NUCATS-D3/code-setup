@@ -111,3 +111,26 @@ def test_large_same_name_groups_use_the_greedy_fallback_consistently():
         score.frequency_correct,
     )
     assert sorted(map(str, shuffled.errors)) == sorted(map(str, score.errors))
+
+
+@pytest.mark.parametrize("dose", ["1/2 mg", "1 1/2 mg", "1 / 2 mg"])
+def test_fraction_is_not_its_denominator(dose):
+    score = score_example([M("warfarin", dose)], [M("warfarin", "2 mg")])
+    assert not score.exact
+    assert error_types(score) == ["wrong_dose"]
+
+
+@pytest.mark.parametrize(
+    ("schedule", "period"),
+    [
+        ("5 times daily", "daily"),
+        ("4 times weekly", "weekly"),
+        ("5x daily", "daily"),
+        ("four-times-weekly", "weekly"),
+        ("x 5 daily prn", "daily prn"),
+    ],
+)
+def test_frequency_multiplier_is_not_dropped(schedule, period):
+    score = score_example([M("aspirin", frequency=schedule)], [M("aspirin", frequency=period)])
+    assert not score.exact
+    assert error_types(score) == ["wrong_frequency"]

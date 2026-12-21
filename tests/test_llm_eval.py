@@ -60,7 +60,9 @@ def extractor(_paid_opt_in):
 def test_llm_handles_known_hard_case(extractor, example_id):
     [example] = [e for e in load_examples("dev") if e.id == example_id]
     extraction = extractor.extract(example.text)
-    score = score_example(list(example.medications), extraction.medications)
+    score = score_example(
+        list(example.medications), extraction.medications, extraction.error, extraction.error_type
+    )
     assert score.exact, f"{KNOWN_HARD_CASES[example_id]}: {score.errors}"
 
 

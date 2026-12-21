@@ -396,3 +396,29 @@ def test_a_switch_to_as_needed_is_kept_as_written(taper):
 
 def test_a_dose_change_on_the_same_schedule_is_not_a_taper():
     assert normalize_frequency("1 tab bid then 2 tabs bid") == "bid"
+
+
+def test_mixed_fraction_preserves_whole_number_and_normalizes_spacing():
+    assert normalize_dose("1  1 / 2mg PO") == "1 1/2 mg"
+    assert normalize_dose("1⁄2 mg") == "1/2 mg"
+
+
+def test_unsupported_counts_stay_distinct():
+    assert normalize_frequency("5 times daily") != normalize_frequency("6 times daily")
+    assert normalize_frequency("4 times weekly PRN") == "4 times weekly prn"
+
+
+def test_extra_spaces_do_not_change_a_known_count():
+    assert normalize_frequency("2  times daily") == "bid"
+
+
+@pytest.mark.parametrize(
+    ("raw", "same"),
+    [
+        ("1x daily", "daily"),
+        ("1 x weekly", "weekly"),
+        ("1 times daily", "daily"),
+    ],
+)
+def test_once_per_period_count_equals_the_uncounted_period(raw, same):
+    assert normalize_frequency(raw) == normalize_frequency(same) == same

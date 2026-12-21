@@ -25,7 +25,10 @@ _UNITS = {
 }
 
 # A comma only groups thousands ("1,000"); "1,5" or "1e3" is not read as an amount.
-_AMOUNT = r"(?<![\w.])(?<!\d,)(?:(?:\d{1,3}(?:,\d{3})+(?![\d,])|\d+)(?:\.\d+)?|\.\d+)"
+# Match the whole fraction before a search can pick up just its denominator.
+_FRACTION = r"(?:\d+\s+)?\d+\s*[/⁄]\s*\d+"
+_DECIMAL = r"(?:\d{1,3}(?:,\d{3})+(?![\d,])|\d+)(?:\.\d+)?|\.\d+"
+_AMOUNT = rf"(?<![\w.])(?<!\d,)(?:{_FRACTION}|{_DECIMAL})"
 _UNIT = r"(?:mcg|µg|μg|ug|mg|ml|iu|units?|u|puffs?|grams?|g)"
 # Ranges ("1-2 puffs") and concentrations ("5 mg/mL") are kept whole; "to" is not
 # a range separator, so "increased from 50 to 100 mg" still finds "100 mg".
@@ -57,9 +60,10 @@ _MORE_DOSE = re.compile(
 
 _HOURS = r"(?:h|hrs?|hours?)"
 _TIMES = {
-    2: r"(?:twice|two[\s-]times|2[\s-]times|2x|x\s*2)",
-    3: r"(?:three[\s-]times|3[\s-]times|3x|x\s*3)",
-    4: r"(?:four[\s-]times|4[\s-]times|4x|x\s*4)",
+    1: r"(?:(?:one|1)[\s-]+times?|1\s*x|x\s*1)",
+    2: r"(?:twice|two[\s-]+times|2[\s-]+times|2x|x\s*2)",
+    3: r"(?:three[\s-]+times|3[\s-]+times|3x|x\s*3)",
+    4: r"(?:four[\s-]+times|4[\s-]+times|4x|x\s*4)",
 }
 
 
@@ -68,7 +72,10 @@ def _times(n: int, period: str, adverb: str) -> str:
     return rf"\b{_TIMES[n]}[\s-]*(?:(?:a|per)[\s-]+{period}|{adverb})\b"
 
 
-# Ordered: longer or more specific phrases first. A code of None means "q<hours>h".
+# Keep other counts intact before the generic daily and weekly rules can match.
+_COUNTED = r"\b(?:\w+[\s-]+times|\d+\s*x|x\s*\d+)[\s-]*(?:daily|weekly)\b"
+
+# Ordered: longer or more specific phrases first. None derives the code from the match.
 _SCHEDULES = [
     (rf"\bq\s*(\d+)\s*[-–]\s*(\d+)\s*{_HOURS}\b|\bevery\s+(\d+)\s*(?:[-–]|to)\s*(\d+)\s*{_HOURS}\b", None),
     (rf"\bq\s*(\d+)\s*{_HOURS}\b|\bevery\s+(\d+)\s*{_HOURS}\b", None),
@@ -85,6 +92,9 @@ _SCHEDULES = [
     ),
     (_times(3, "week", "weekly"), "3x weekly"),
     (_times(2, "week", "weekly"), "2x weekly"),
+    (_times(1, "day", "daily"), "daily"),
+    (_times(1, "week", "weekly"), "weekly"),
+    (rf"(?P<counted>{_COUNTED})", None),
     (r"\bonce (?:a|per) week\b|\bonce weekly\b|\bevery week\b|\bweekly\b|\bqweek\b", "weekly"),
     (r"\bq\.?o\.?d\.?(?!\w)|\bevery other day\b", "qod"),
     (
@@ -164,6 +174,8 @@ def _rest(text: str) -> str:
 
 
 def _amount(text: str) -> str:
+    if "/" in text or "⁄" in text:
+        return re.sub(r"\s*[/⁄]\s*", "/", _clean(text))
     amount = text.replace(",", "")
     if amount.startswith("."):
         amount = "0" + amount
@@ -178,7 +190,9 @@ def find_frequency(text: str) -> str | None:
     for pattern, code in _SCHEDULES:
         match = pattern.search(text)
         if match:
-            if code is None:
+            if match.lastgroup == "counted":
+                code = _clean(match["counted"].replace("-", " "))
+            elif code is None:
                 hours = "-".join(g for g in match.groups() if g)
                 code = f"q{hours}h"
             schedule = code
